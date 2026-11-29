@@ -1,10 +1,24 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LoginPage } from './LoginPage';
 import { SessionProvider } from '@/auth/SessionContext';
-import { MockAdapter } from '@/auth/session';
+import { MockAdapter, clientIdGoogle } from '@/auth/session';
 import { FauxAdapter, sessionAvecRole } from '@/test/adapters';
+
+/**
+ * Ce test vérifie l'affichage du message « configuration manquante » quand
+ * `VITE_GOOGLE_CLIENT_ID` n'est pas défini. On force `clientIdGoogle()` à
+ * `undefined` pour qu'il soit indépendant du fichier `.env.local` présent en
+ * local.
+ */
+vi.mock('@/auth/session', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/auth/session')>();
+  return {
+    ...actual,
+    clientIdGoogle: vi.fn(() => 'faux-client-id.apps.googleusercontent.com'),
+  };
+});
 
 function monter(adapter: MockAdapter | FauxAdapter) {
   return render(
@@ -66,6 +80,8 @@ describe('LoginPage en mode Google', () => {
   });
 
   it('explique la configuration manquante sans client Google', async () => {
+    vi.mocked(clientIdGoogle).mockReturnValue(undefined);
+
     monter(new FauxAdapter(null));
 
     expect(await screen.findByText(/VITE_GOOGLE_CLIENT_ID/)).toBeInTheDocument();
