@@ -13,6 +13,7 @@ import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.SpecVersion;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import org.springdoc.core.customizers.OpenApiCustomizer;
@@ -30,6 +31,8 @@ import java.util.List;
  */
 @Configuration
 public class OpenApiConfig {
+
+    private static final String BEARER_AUTH = "bearerAuth";
 
     private static final List<Class<?>> F1_DTOS = List.of(
             LocalisationDto.class,
@@ -52,8 +55,12 @@ public class OpenApiConfig {
                         .version("0.1.0")
                         .description("API de gestion de la collecte des olives - cooperative de Sfax"))
                 .servers(List.of(new Server().url("/").description("Serveur local")))
+                // Exigence globale : chaque operation protegee herite du cadenas
+                // et Swagger UI joint l'en-tete Authorization apres "Authorize".
+                // Les endpoints publics se desactivent via @SecurityRequirements().
+                .addSecurityItem(new SecurityRequirement().addList(BEARER_AUTH))
                 .components(new Components()
-                        .addSecuritySchemes("bearerAuth", bearerAuth));
+                        .addSecuritySchemes(BEARER_AUTH, bearerAuth));
     }
 
     @Bean
