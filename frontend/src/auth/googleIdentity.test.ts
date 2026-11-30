@@ -134,6 +134,20 @@ describe('afficherBoutonGoogle', () => {
 
     expect(conteneur.children).toHaveLength(0);
   });
+
+  it("n'initialise le SDK qu'une fois pour plusieurs montages du bouton", async () => {
+    const initialize = vi.fn();
+    const renderButton = vi.fn();
+    installerGoogle({ initialize, renderButton, disableAutoSelect: vi.fn(), cancel: vi.fn() });
+
+    const premier = document.createElement('div');
+    const second = document.createElement('div');
+    await afficherBoutonGoogle(premier, { clientId: 'client-de-test', onJeton: vi.fn() });
+    await afficherBoutonGoogle(second, { clientId: 'client-de-test', onJeton: vi.fn() });
+
+    expect(initialize).toHaveBeenCalledTimes(1);
+    expect(renderButton).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('deconnecterGoogle', () => {

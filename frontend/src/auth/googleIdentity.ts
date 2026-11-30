@@ -58,10 +58,16 @@ declare global {
 const URL_SCRIPT = 'https://accounts.google.com/gsi/client';
 
 let chargement: Promise<GoogleAccountsId> | null = null;
+/** Une seule initialisation GIS par client, quel que soit le nombre de montages. */
+let initialisation: { clientId: string; identite: GoogleAccountsId } | null = null;
+/** Callback courant : l'initialisation est unique mais le bouton monté peut changer. */
+let callbackCourant: ((reponse: ReponseIdentifiantGoogle) => void) | null = null;
 
 /** Réinitialise l'état interne du module (réservé aux tests). */
 export function reinitialiserGoogleIdentity(): void {
   chargement = null;
+  initialisation = null;
+  callbackCourant = null;
 }
 
 /**
@@ -148,12 +154,24 @@ export async function afficherBoutonGoogle(
 ): Promise<void> {
   const identite = await chargerGoogleIdentity();
 
-  identite.initialize({
-    client_id: options.clientId,
-    callback: options.onJeton,
-    auto_select: false,
-    cancel_on_tap_outside: true,
-  });
+  // google.accounts.id.initialize() ne doit etre appele qu'une fois par client.
+  // StrictMode (dev) et les changements de props remontent le bouton : on
+  // redirige simplement le callback vers le composant actuellement monte,
+  // sans réinitialiser le SDK (avertissement GSI_LOGGER).
+  callbackCourant = options.onJeton;
+  if (
+    !initialisation
+    || initialisation.clientId !== options.clientId
+    || initialisation.identite !== identite
+  ) {
+    identite.initialize({
+      client_id: options.clientId,
+      callback: (reponse) => callbackCourant?.(reponse),
+      auto_select: false,
+      cancel_on_tap_outside: true,
+    });
+    initialisation = { clientId: options.clientId, identite };
+  }
 
   // StrictMode monte deux fois en développement : on évite deux boutons.
   element.replaceChildren();

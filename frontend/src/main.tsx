@@ -5,6 +5,7 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { RouterProvider } from 'react-router-dom'
 import { router } from '@/routes'
 import { SessionProvider } from '@/auth/SessionContext'
+import { surExpirationSession } from '@/api/client'
 import { modeAuthentification } from '@/auth/session'
 import './index.css'
 
@@ -29,6 +30,12 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
     },
   },
+});
+
+// Sur 401 : vider le cache arrete les polling/retries en cours. Le provider de
+// session se charge de la deconnexion et de la redirection vers /login.
+surExpirationSession(() => {
+  queryClient.clear();
 });
 
 createRoot(document.getElementById('root')!).render(

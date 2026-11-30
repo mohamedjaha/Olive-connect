@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { vergersApi } from '@/api/vergers';
+import { useApiPrete } from '@/auth/SessionContext';
 import type { VergerCreate, VergerUpdate } from '@/types/verger';
 
 export function useVergers(params?: {
@@ -9,9 +10,11 @@ export function useVergers(params?: {
   maturite?: string;
   statut?: string;
 }) {
+  const prete = useApiPrete();
   return useQuery({
     queryKey: ['vergers', params],
     queryFn: () => vergersApi.list(params),
+    enabled: prete,
     placeholderData: (prev) => prev,
   });
 }
@@ -21,9 +24,11 @@ export function useVergers(params?: {
  * Il n'est pas paginé, donc il ne dépend d'aucune constante de taille de page.
  */
 export function useReferentielVergers() {
+  const prete = useApiPrete();
   return useQuery({
     queryKey: ['vergers', 'referentiel'],
     queryFn: () => vergersApi.referentiel(),
+    enabled: prete,
     staleTime: 5 * 60_000,
   });
 }
@@ -41,10 +46,11 @@ export function useNomsVergers() {
 }
 
 export function useVerger(id: string) {
+  const prete = useApiPrete();
   return useQuery({
     queryKey: ['vergers', id],
     queryFn: () => vergersApi.get(id),
-    enabled: !!id,
+    enabled: prete && !!id,
   });
 }
 

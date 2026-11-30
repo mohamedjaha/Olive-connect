@@ -74,12 +74,12 @@ export function LoginPage() {
             <svg className="absolute inset-0 w-full h-full opacity-40" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true">
               <defs>
                 <pattern id="contour" patternUnits="userSpaceOnUse" width="60" height="60">
-                  <path d="M30 0 Q45 15 60 30 Q45 45 30 60 Q15 45 0 30 Q15 15 30 0" fill="none" stroke="currentColor" stroke-width="0.5" opacity="0.4"/>
+                  <path d="M30 0 Q45 15 60 30 Q45 45 30 60 Q15 45 0 30 Q15 15 30 0" fill="none" stroke="currentColor" strokeWidth="0.5" opacity="0.4"/>
                 </pattern>
               </defs>
               <rect width="1200" height="800" fill="url(#contour)" style={{ stroke: 'var(--color-contour)' }} />
               {/* Haies */}
-              <g stroke="var(--color-hedge)" stroke-width="1" stroke-dasharray="4 4" opacity="0.6">
+              <g stroke="var(--color-hedge)" strokeWidth="1" strokeDasharray="4 4" opacity="0.6">
                 <path d="M100 200 Q200 180 300 220 Q400 260 500 240 Q600 220 700 250" fill="none"/>
                 <path d="M150 400 Q250 380 350 420 Q450 460 550 440 Q650 420 750 450" fill="none"/>
                 <path d="M200 600 Q300 580 400 620 Q500 660 600 640 Q700 620 800 650" fill="none"/>
@@ -88,7 +88,7 @@ export function LoginPage() {
               <path d="M0 700 Q300 680 600 720 Q900 760 1200 740 L1200 800 L0 800 Z" fill="var(--color-water)" opacity="0.4"/>
               {/* Limite de l'exploitation */}
               <path d="M100 150 Q300 100 550 140 Q800 180 1000 150 Q1050 300 1020 500 Q980 650 900 700 Q700 750 400 720 Q200 700 150 550 Q100 400 100 150 Z"
-                    fill="none" stroke="var(--color-accent)" stroke-width="3" stroke-dasharray="8 4"/>
+                    fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeDasharray="8 4"/>
               {/* Repères */}
               <g fill="var(--color-accent)">
                 <circle cx="200" cy="300" r="6"/>
