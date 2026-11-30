@@ -30,5 +30,16 @@
         { name: "idx_alertes_localisation" }
     );
 
+    // M7 - Index des pressoirs
+    db.pressoirs.createIndex(
+        { responsablesIds: 1 },
+        { name: "idx_pressoirs_responsables" }
+    );
+
+    db.receptions.createIndex(
+        { pressoirId: 1, statut: 1 },
+        { name: "idx_receptions_pressoir_statut" }
+    );
+
     print('INITIALISATION TERMINEE');
 })();
