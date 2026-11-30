@@ -5,6 +5,7 @@ import com.oliveconnect.model.Verger;
 import com.oliveconnect.model.TraitementAlerte;
 import com.oliveconnect.model.enums.StatutAlerte;
 import com.oliveconnect.model.enums.TypeAlerte;
+import com.oliveconnect.notification.AlerteCreeeEvent;
 import com.oliveconnect.repository.AlerteRepository;
 import com.oliveconnect.repository.VergerRepository;
 import com.oliveconnect.repository.UtilisateurRepository;
@@ -17,6 +18,7 @@ import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -33,19 +35,22 @@ public class AlerteService {
     private final UtilisateurRepository utilisateurRepository;
     private final UtilisateurAuthentifie authentifie;
     private final MongoTemplate mongoTemplate;
+    private final ApplicationEventPublisher evenements;
 
     public AlerteService(
             AlerteRepository alerteRepository,
             VergerRepository vergerRepository,
             UtilisateurRepository utilisateurRepository,
             UtilisateurAuthentifie authentifie,
-            MongoTemplate mongoTemplate) {
+            MongoTemplate mongoTemplate,
+            ApplicationEventPublisher evenements) {
 
         this.alerteRepository = alerteRepository;
         this.vergerRepository = vergerRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.authentifie = authentifie;
         this.mongoTemplate = mongoTemplate;
+        this.evenements = evenements;
     }
 
     // 1. Creation d'une alerte
@@ -100,7 +105,10 @@ public class AlerteService {
                 .historique(new ArrayList<>())
                 .build();
 
-        return alerteRepository.save(alerte);
+        Alerte enregistree = alerteRepository.save(alerte);
+        evenements.publishEvent(new AlerteCreeeEvent(
+                enregistree.getId(), auteurId, vergerId, type, enregistree.getDescription()));
+        return enregistree;
     }
 
     // 2. Consultation et filtrage des alertes
