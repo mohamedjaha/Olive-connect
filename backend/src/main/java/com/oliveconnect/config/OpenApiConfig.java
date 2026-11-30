@@ -1,9 +1,16 @@
 package com.oliveconnect.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.oliveconnect.dto.AvancementRequest;
+import com.oliveconnect.dto.CreneauDto;
 import com.oliveconnect.dto.DemandeRecolteRequest;
 import com.oliveconnect.dto.DemandeRecolteResponse;
 import com.oliveconnect.dto.LocalisationDto;
+import com.oliveconnect.dto.RessourceRequest;
+import com.oliveconnect.dto.RessourceResponse;
+import com.oliveconnect.dto.RessourceUpdateRequest;
+import com.oliveconnect.dto.TourneeRequest;
+import com.oliveconnect.dto.TourneeResponse;
 import com.oliveconnect.dto.VergerRequest;
 import com.oliveconnect.dto.VergerResponse;
 import io.swagger.v3.core.converter.AnnotatedType;
@@ -34,12 +41,20 @@ public class OpenApiConfig {
 
     private static final String BEARER_AUTH = "bearerAuth";
 
-    private static final List<Class<?>> F1_DTOS = List.of(
+    private static final List<Class<?>> DOCUMENTED_DTOS = List.of(
             LocalisationDto.class,
             VergerRequest.class,
             VergerResponse.class,
             DemandeRecolteRequest.class,
-            DemandeRecolteResponse.class);
+            DemandeRecolteResponse.class,
+            // F3 (M6) : schemas des ressources et tournees.
+            CreneauDto.class,
+            RessourceRequest.class,
+            RessourceResponse.class,
+            RessourceUpdateRequest.class,
+            TourneeRequest.class,
+            TourneeResponse.class,
+            AvancementRequest.class);
 
     @Bean
     public OpenAPI oliveConnectOpenAPI() {
@@ -73,7 +88,7 @@ public class OpenApiConfig {
             if (existing == null) {
                 openApi.setComponents(components);
             }
-            for (Class<?> dtoClass : F1_DTOS) {
+            for (Class<?> dtoClass : DOCUMENTED_DTOS) {
                 var schemas = ModelConverters.getInstance().readAll(new AnnotatedType(dtoClass));
                 schemas.forEach(components::addSchemas);
             }
