@@ -1,0 +1,33 @@
+import type { TypeNotification } from '@/types/notification';
+
+/** Libellé court affiché en tête d'une entrée de notification. */
+export const LIBELLE_TYPE_NOTIFICATION: Record<TypeNotification, string> = {
+  COLLECTE_PLANIFIEE: 'Collecte planifiée',
+  ALERTE_CREEE: 'Alerte terrain',
+  TOURNEE_AFFECTEE: 'Tournée affectée',
+  RECEPTION_CONFIRMEE: 'Réception confirmée',
+};
+
+/**
+ * Route de l'objet concerné (`Notification.objetId`).
+ *
+ * Le backend stocke l'objet dans une collection différente selon le type :
+ * COLLECTE_PLANIFIEE → demandes, ALERTE_CREEE → alertes,
+ * TOURNEE_AFFECTEE → tournées, RECEPTION_CONFIRMEE → réceptions.
+ * On renvoie donc l'écran de la liste correspondante, pas la fiche par
+ * identifiant : les modules concernés n'ont pas tous une route de détail.
+ */
+export const ROUTE_TYPE_NOTIFICATION: Record<TypeNotification, string> = {
+  COLLECTE_PLANIFIEE: '/recoltes',
+  ALERTE_CREEE: '/alertes',
+  TOURNEE_AFFECTEE: '/tournees',
+  RECEPTION_CONFIRMEE: '/pressoirs',
+};
+
+export function routeNotification(type: TypeNotification): string {
+  return ROUTE_TYPE_NOTIFICATION[type] ?? '/';
+}
+
+export function libelleNotification(type: TypeNotification): string {
+  return LIBELLE_TYPE_NOTIFICATION[type] ?? 'Notification';
+}

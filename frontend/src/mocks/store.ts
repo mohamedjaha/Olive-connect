@@ -8,6 +8,7 @@ export const CLEFS = {
   tournees: 'oliveconnect_tournees',
   ressources: 'oliveconnect_ressources',
   affectations: 'oliveconnect_affectations',
+  notifications: 'oliveconnect_notifications',
 } as const;
 
 export function lire<T>(cle: string, defaut: readonly T[]): T[] {
