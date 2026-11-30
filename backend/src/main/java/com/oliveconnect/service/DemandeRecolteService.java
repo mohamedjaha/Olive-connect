@@ -5,11 +5,13 @@ import com.oliveconnect.dto.DemandeRecolteResponse;
 import com.oliveconnect.model.DemandeRecolte;
 import com.oliveconnect.model.Verger;
 import com.oliveconnect.model.enums.StatutDemande;
+import com.oliveconnect.notification.CollectePlanifieeEvent;
 import com.oliveconnect.repository.DemandeRecolteRepository;
 import com.oliveconnect.repository.UtilisateurRepository;
 import com.oliveconnect.repository.VergerRepository;
 import com.oliveconnect.security.UtilisateurAuthentifie;
 import org.bson.types.ObjectId;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -40,15 +42,18 @@ public class DemandeRecolteService {
     private final VergerRepository vergerRepository;
     private final UtilisateurRepository utilisateurRepository;
     private final UtilisateurAuthentifie utilisateurAuthentifie;
+    private final ApplicationEventPublisher evenements;
 
     public DemandeRecolteService(DemandeRecolteRepository demandeRecolteRepository,
                                  VergerRepository vergerRepository,
                                  UtilisateurRepository utilisateurRepository,
-                                 UtilisateurAuthentifie utilisateurAuthentifie) {
+                                 UtilisateurAuthentifie utilisateurAuthentifie,
+                                 ApplicationEventPublisher evenements) {
         this.demandeRecolteRepository = demandeRecolteRepository;
         this.vergerRepository = vergerRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.utilisateurAuthentifie = utilisateurAuthentifie;
+        this.evenements = evenements;
     }
 
     public DemandeRecolteResponse creer(DemandeRecolteRequest request) {
@@ -135,7 +140,10 @@ public class DemandeRecolteService {
     public DemandeRecolteResponse planifier(ObjectId demandeId) {
         DemandeRecolte demande = charger(demandeId);
         verifierTransition(demande, StatutDemande.NOUVELLE, StatutDemande.PLANIFIEE);
-        return appliquerStatut(demande, StatutDemande.PLANIFIEE);
+        DemandeRecolteResponse response = appliquerStatut(demande, StatutDemande.PLANIFIEE);
+        evenements.publishEvent(new CollectePlanifieeEvent(
+                demande.getId(), demande.getAgriculteurId(), demande.getVergerId(), demande.getDateSouhaitee()));
+        return response;
     }
 
     /** Transition PLANIFIEE -> EN_COURS : demarrage de la collecte. */
