@@ -1,4 +1,5 @@
 import { clientHttp } from './client';
+import { paginerLocalement } from './pagination';
 import type {
   Verger,
   VergerCreate,
@@ -79,21 +80,32 @@ function maturiteEnumVersPourcentage(valeur?: Verger['maturite']): number | null
 }
 
 export const vergersApi = {
+  /**
+   * `GET /api/vergers` renvoie la liste complète (pas de `Page<T>` côté
+   * backend). Le filtrage et la pagination sont appliqués ici.
+   */
   list: (params?: {
     page?: number;
     size?: number;
-    proprietaireId?: string;
+    agriculteurId?: string;
     statut?: string;
-  }) => clientHttp.get<PaginatedResponse<VergerResponseBrut>>('/vergers', params).then((page) => ({
-    content: page.content.map(vergerResponseToVerger),
-    totalElements: page.totalElements,
-    totalPages: page.totalPages,
-    number: page.number,
-    size: page.size,
-  })),
+  }) =>
+    clientHttp.get<VergerResponseBrut[]>('/vergers').then((bruts) => {
+      let vergers = bruts.map(vergerResponseToVerger);
+      if (params?.agriculteurId) {
+        vergers = vergers.filter((v) => v.agriculteurId === params.agriculteurId);
+      }
+      if (params?.statut) {
+        vergers = vergers.filter((v) => v.statut === params.statut);
+      }
+      return paginerLocalement(vergers, params?.page, params?.size) as PaginatedResponse<Verger>;
+    }),
 
   /** Référentiel léger : de quoi résoudre un identifiant en nom. */
-  referentiel: () => clientHttp.get<VergerReferentiel[]>('/vergers/referentiel'),
+  referentiel: () =>
+    clientHttp
+      .get<VergerResponseBrut[]>('/vergers')
+      .then((bruts): VergerReferentiel[] => bruts.map(({ id, nom }) => ({ id, nom }))),
 
   get: (id: string) =>
     clientHttp.get<VergerResponseBrut>(`/vergers/${id}`).then(vergerResponseToVerger),

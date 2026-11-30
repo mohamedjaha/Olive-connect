@@ -14,6 +14,7 @@ import { useAlertes, useCreateAlerte, useTraiterAlerte } from '@/features/alerte
 import { AlerteForm } from '@/features/alertes/AlerteForm';
 import { useNomsVergers } from '@/features/vergers/hooks';
 import { useListeFiltrable } from '@/features/listes/useListeFiltrable';
+import { useSession } from '@/auth/SessionContext';
 import { actionsAlerte } from '@/domain/statuts';
 import { LIBELLE_CATEGORIE_ALERTE, LIBELLE_STATUT_ALERTE } from '@/domain/libelles';
 import type { Alerte, AlerteCreate } from '@/types/alerte';
@@ -33,6 +34,11 @@ const CATEGORIE_OPTIONS = [
 
 export function AlertesListPage() {
   const navigate = useNavigate();
+  const { hasRole } = useSession();
+  // Le backend réserve POST /api/alertes à AGRICULTEUR et
+  // PUT /api/alertes/{id}/statut à RESPONSABLE_COLLECTE : l'interface suit.
+  const peutSignaler = hasRole('AGRICULTEUR');
+  const peutTraiter = hasRole('RESPONSABLE_COLLECTE');
   const liste = useListeFiltrable({ statut: '', categorie: '', vergerId: '' });
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [traiterAlerteId, setTraiterAlerteId] = useState<string | null>(null);
@@ -91,9 +97,11 @@ export function AlertesListPage() {
           </Button>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Gestion des alertes</h1>
         </div>
-        <Button onClick={() => setCreateModalOpen(true)} disabled={createAlerteMutation.isPending} className="flex items-center gap-2 whitespace-nowrap">
-          <Plus className="w-4 h-4" aria-hidden="true" /> Signaler une alerte
-        </Button>
+        {peutSignaler && (
+          <Button onClick={() => setCreateModalOpen(true)} disabled={createAlerteMutation.isPending} className="flex items-center gap-2 whitespace-nowrap">
+            <Plus className="w-4 h-4" aria-hidden="true" /> Signaler une alerte
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -147,6 +155,7 @@ export function AlertesListPage() {
                   onOuvrirTraitement={setTraiterAlerteId}
                   traiterAlerteId={traiterAlerteId}
                   traiterLoading={traiterAlerteMutation.isPending}
+                  peutTraiter={peutTraiter}
                 />
               ))}
             </div>
@@ -239,6 +248,8 @@ interface AlerteRowProps {
   onOuvrirTraitement: (id: string) => void;
   traiterAlerteId: string | null;
   traiterLoading: boolean;
+  /** PUT /api/alertes/{id}/statut est réservé à RESPONSABLE_COLLECTE. */
+  peutTraiter: boolean;
 }
 
 function AlerteRow({
@@ -248,8 +259,9 @@ function AlerteRow({
   onOuvrirTraitement,
   traiterAlerteId,
   traiterLoading,
+  peutTraiter,
 }: AlerteRowProps) {
-  const actions = actionsAlerte(alerte);
+  const actions = peutTraiter ? actionsAlerte(alerte) : [];
   const isSelected = traiterAlerteId === alerte.id;
   const categorieVariant = VARIANTE_CATEGORIE_ALERTE[alerte.categorie];
 

@@ -19,6 +19,18 @@ const AccesEnAttentePage = lazy(() =>
 const AccesRefusePage = lazy(() =>
   import('@/pages/AccesRefusePage').then((m) => ({ default: m.AccesRefusePage })),
 );
+const VergersListPage = lazy(() =>
+  import('@/pages/VergersListPage').then((m) => ({ default: m.VergersListPage })),
+);
+const VergerDetailPage = lazy(() =>
+  import('@/pages/VergerDetailPage').then((m) => ({ default: m.VergerDetailPage })),
+);
+const RecoltesListPage = lazy(() =>
+  import('@/pages/RecoltesListPage').then((m) => ({ default: m.RecoltesListPage })),
+);
+const AlertesListPage = lazy(() =>
+  import('@/pages/AlertesListPage').then((m) => ({ default: m.AlertesListPage })),
+);
 
 function PageLoader() {
   return (
@@ -104,23 +116,20 @@ export const router = createBrowserRouter([
         path: 'vergers',
         element: (
           <ProtectedRoute allowedRoles={['AGRICULTEUR', 'RESPONSABLE_COLLECTE']}>
-            <PageEnPreparation titre="Mes vergers" />
+            <LazyPageWrapper Component={VergersListPage} />
           </ProtectedRoute>
         ),
       },
       {
+        // La création se fait dans une modale de la liste (M3).
         path: 'vergers/new',
-        element: (
-          <ProtectedRoute allowedRoles={['AGRICULTEUR', 'RESPONSABLE_COLLECTE']}>
-            <PageEnPreparation titre="Nouveau verger" />
-          </ProtectedRoute>
-        ),
+        element: <Navigate to="/vergers" replace />,
       },
       {
         path: 'vergers/:id',
         element: (
           <ProtectedRoute allowedRoles={['AGRICULTEUR', 'RESPONSABLE_COLLECTE']}>
-            <PageEnPreparation titre="Détail du verger" />
+            <LazyPageWrapper Component={VergerDetailPage} />
           </ProtectedRoute>
         ),
       },
@@ -128,7 +137,7 @@ export const router = createBrowserRouter([
         path: 'recoltes',
         element: (
           <ProtectedRoute allowedRoles={['AGRICULTEUR', 'RESPONSABLE_COLLECTE']}>
-            <PageEnPreparation titre="Récoltes" />
+            <LazyPageWrapper Component={RecoltesListPage} />
           </ProtectedRoute>
         ),
       },
@@ -136,7 +145,7 @@ export const router = createBrowserRouter([
         path: 'alertes',
         element: (
           <ProtectedRoute allowedRoles={['AGRICULTEUR', 'RESPONSABLE_COLLECTE']}>
-            <PageEnPreparation titre="Alertes" />
+            <LazyPageWrapper Component={AlertesListPage} />
           </ProtectedRoute>
         ),
       },
