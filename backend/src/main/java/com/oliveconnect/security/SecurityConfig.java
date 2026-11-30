@@ -1,5 +1,6 @@
 package com.oliveconnect.security;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -7,6 +8,13 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -37,10 +45,38 @@ public class SecurityConfig {
             "http://localhost:3000", // alternative CRA
             "http://127.0.0.1:5173");
 
+    @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}")
+    private String jwkSetUri;
+
+    @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}")
+    private String issuerUri;
+
+    /** Client OAuth2 public : le jeton Google doit contenir cet audience. */
+    @Value("${GOOGLE_CLIENT_ID:}")
+    private String clientId;
+
     private final JwtAuthConverter jwtAuthConverter;
 
     public SecurityConfig(JwtAuthConverter jwtAuthConverter) {
         this.jwtAuthConverter = jwtAuthConverter;
+    }
+
+    /**
+     * Validateur explicite : signature JWKS Google + emetteur + expiration
+     * (JwtValidators) ET audience = client OAuth2 de l'application. Sans ce
+     * dernier, un jeton Google emis pour un autre client serait accepte.
+     */
+    @Bean
+    public JwtDecoder jwtDecoder() {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
+        OAuth2TokenValidator<Jwt> validateurs = JwtValidators.createDefaultWithIssuer(issuerUri);
+        if (clientId != null && !clientId.isBlank()) {
+            validateurs = new DelegatingOAuth2TokenValidator<>(validateurs,
+                    new JwtClaimValidator<List<String>>("aud",
+                            audiences -> audiences != null && audiences.contains(clientId)));
+        }
+        decoder.setJwtValidator(validateurs);
+        return decoder;
     }
 
     @Bean
@@ -78,7 +114,8 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(DEV_ORIGINS);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowedHeaders(List.of(
+                "Authorization", "Content-Type", "Accept", "X-Requested-With"));
         configuration.setExposedHeaders(List.of("Authorization", "WWW-Authenticate"));
         configuration.setAllowCredentials(true);
 

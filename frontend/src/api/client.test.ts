@@ -41,6 +41,13 @@ describe('intercepteur de requête', () => {
     const reponse = await clientHttp.get<{ authorization: string | null }>('/ping');
     expect(reponse.authorization).toBe('Bearer jeton-de-test');
   });
+
+  it("n'envoie pas un jeton Google déjà expiré", async () => {
+    const charge = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) - 60 }))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    definirJeton(`header.${charge}.signature`);
+    await expect(clientHttp.get('/ping')).rejects.toHaveProperty('statut', 401);
+  });
 });
 
 describe('intercepteur de réponse', () => {
@@ -63,6 +70,15 @@ describe('intercepteur de réponse', () => {
     expect(expiration).toHaveBeenCalledTimes(1);
 
     desabonner();
+  });
+
+  it('bloque les requêtes suivantes après un 401 jusqu’à un nouveau jeton', async () => {
+    await expect(clientHttp.get('/prive')).rejects.toBeInstanceOf(ErreurApi);
+    await expect(clientHttp.get('/ping')).rejects.toHaveProperty('statut', 401);
+
+    definirJeton('jeton-de-reconnexion');
+    const reponse = await clientHttp.get<{ authorization: string | null }>('/ping');
+    expect(reponse.authorization).toBe('Bearer jeton-de-reconnexion');
   });
 
   it('retourne undefined sur une réponse 204', async () => {

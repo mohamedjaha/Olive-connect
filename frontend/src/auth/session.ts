@@ -10,7 +10,7 @@
  * changer de mode ne touche qu'une variable d'environnement.
  */
 
-import { definirJeton, ErreurApi } from '@/api/client';
+import { definirJeton, ErreurApi, CLE_JETON_GOOGLE } from '@/api/client';
 import { utilisateursApi, type Profil } from '@/api/utilisateurs';
 import { decoderJetonGoogle, deconnecterGoogle, type JetonGoogle } from './googleIdentity';
 import { normaliserRole, type Role } from './roles';
@@ -236,8 +236,6 @@ export class MockAdapter implements SessionAdapter {
 /* Google OIDC                                                                */
 /* ------------------------------------------------------------------------- */
 
-const CLE_JETON = 'oliveconnect_jeton_google';
-
 function utilisateurDepuisProfil(profil: Profil): User {
   const nomComplet = [profil.prenom, profil.nom].filter(Boolean).join(' ').trim();
   return {
@@ -343,7 +341,7 @@ export class OIDCAdapter implements SessionAdapter {
 
     // Le jeton alimente l'intercepteur Axios avant l'appel de profil.
     definirJeton(jeton);
-    sessionStorage.setItem(CLE_JETON, jeton);
+    sessionStorage.setItem(CLE_JETON_GOOGLE, jeton);
     this.session = sessionDepuisJeton(jeton, charge, 'VISITEUR', false);
 
     try {
@@ -413,7 +411,7 @@ export class OIDCAdapter implements SessionAdapter {
 
   private lireJetonStocke(): string | null {
     try {
-      return sessionStorage.getItem(CLE_JETON);
+      return sessionStorage.getItem(CLE_JETON_GOOGLE);
     } catch {
       return null;
     }
@@ -421,7 +419,7 @@ export class OIDCAdapter implements SessionAdapter {
 
   private effacerJeton(): void {
     try {
-      sessionStorage.removeItem(CLE_JETON);
+      sessionStorage.removeItem(CLE_JETON_GOOGLE);
     } catch {
       // Stockage indisponible (navigation privée stricte) : rien à nettoyer.
     }

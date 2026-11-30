@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { notificationsApi } from '@/api/notifications';
+import { useApiPrete } from '@/auth/SessionContext';
 import type { Notification } from '@/types/notification';
 
 /**
@@ -12,14 +13,19 @@ export const INTERVALLE_NOTIFICATIONS_MS = 30_000;
  * Notifications non lues du destinataire courant, rafraîchies par polling.
  *
  * La cloche n'affiche que les non lues (`GET /api/notifications/non-lues`),
- * conformément à M5 Fedi #2. Une erreur reste silencieuse côté UI : la navbar
- * ne doit pas casser si le backend est indisponible.
+ * conformément à M5 Fedi #2. Aucune requête n'est émise avant la fin du
+ * chargement de session, ni après déconnexion/401 : cela évite les 401 en
+ * cascade sur les routes publiques et les boucles de polling.
+ * Une erreur reste silencieuse côté UI : la navbar ne doit pas casser si le
+ * backend est indisponible.
  */
 export function useNotifications() {
+  const prete = useApiPrete();
   return useQuery({
     queryKey: ['notifications', 'non-lues'],
     queryFn: () => notificationsApi.nonLues(),
-    refetchInterval: INTERVALLE_NOTIFICATIONS_MS,
+    enabled: prete,
+    refetchInterval: (query) => (query.state.status === 'error' ? false : INTERVALLE_NOTIFICATIONS_MS),
     refetchIntervalInBackground: false,
     staleTime: 10_000,
     retry: 0,

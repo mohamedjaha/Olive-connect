@@ -6,14 +6,19 @@
  * sérialisation JSON, réponse 204, et lecture typée des erreurs.
  *
  * Deux intercepteurs :
- *  - requête  : ajoute `Authorization: Bearer <jeton>` quand une session existe
+ *  - requête  : ajoute `Authorization: Bearer <jeton>` quand un jeton existe
+ *               (y compris au démarrage, avant la première mise à jour React),
+ *               et refuse toute requête après expiration ou 401 ;
  *  - réponse  : mappe toute erreur en `ErreurApi` et signale les 401 pour que
- *               le provider de session déclenche la déconnexion
+ *               le provider de session déconnecte et redirige vers /login.
  */
 
 import axios, { AxiosError, type AxiosRequestConfig } from 'axios';
 
 const BASE = '/api';
+
+/** Cle du jeton Google dans sessionStorage (partagee avec le module auth). */
+export const CLE_JETON_GOOGLE = 'oliveconnect_jeton_google';
 
 export class ErreurApi extends Error {
   readonly statut: number;
@@ -30,15 +35,29 @@ export class ErreurApi extends Error {
 }
 
 let jeton: string | null = null;
+/** Vrai apres un 401 ou un jeton expire : arrete les polls et les retries. */
+let sessionExpiree = false;
 
-/** Point d'injection du jeton OIDC. Sans jeton, aucun en-tête Authorization. */
+/**
+ * Point d'injection du jeton OIDC. Un jeton non nul reinitialise l'etat
+ * d'expiration (reconnexion). Sans jeton, aucun en-tete Authorization.
+ */
 export function definirJeton(valeur: string | null): void {
   jeton = valeur;
+  // Reconnexion (jeton) ou deconnexion explicite (null) : nouvel etat, on
+  // autorise de nouveau les requetes. Le garde-fou 401 reste actif jusqu'a
+  // cet appel, le temps que le provider redirige vers /login.
+  sessionExpiree = false;
 }
 
 /** Jeton courant (utile aux tests). */
 export function lireJeton(): string | null {
   return jeton;
+}
+
+/** Vrai tant qu'aucun jeton valide n'est disponible (pour les hooks React). */
+export function sessionEstExpiree(): boolean {
+  return sessionExpiree;
 }
 
 /**
@@ -63,7 +82,7 @@ type GestionnaireExpiration = () => void;
 let surExpiration: GestionnaireExpiration | null = null;
 
 /**
- * Branche la réaction à un 401 (déconnexion côté `SessionProvider`).
+ * Branche la réaction à un 401 (déconnexion + redirection côté SessionProvider).
  * Retourne la fonction de désabonnement.
  */
 export function surExpirationSession(gestionnaire: GestionnaireExpiration): () => void {
@@ -73,32 +92,82 @@ export function surExpirationSession(gestionnaire: GestionnaireExpiration): () =
   };
 }
 
+/**
+ * Expiration locale d'un JWT Google (decodage sans verification : le backend
+ * reste seul responsable de la signature). Retourne vrai si le jeton connu est
+ * deja expire, faux s'il est lisible et encore valide ou non decodable.
+ */
+function estJetonExpire(token: string): boolean {
+  const parties = token.split('.');
+  if (parties.length !== 3) return false; // jeton de test ou non-JWT : laisse le backend trancher
+  try {
+    const base64 = parties[1].replace(/-/g, '+').replace(/_/g, '/');
+    const charge = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='))) as {
+      exp?: number;
+    };
+    return typeof charge.exp === 'number' && charge.exp * 1000 <= Date.now();
+  } catch {
+    return false;
+  }
+}
+
+function declencherExpiration(): void {
+  jeton = null;
+  sessionExpiree = true;
+  surExpiration?.();
+}
+
 const instance = axios.create({
   baseURL: BASE,
   headers: { 'Content-Type': 'application/json' },
 });
 
 instance.interceptors.request.use((config) => {
-  if (jeton) {
-    config.headers.set('Authorization', `Bearer ${jeton}`);
+  if (sessionExpiree) {
+    return Promise.reject(new ErreurApi(401, 'Session expiree', config.url ?? ''));
+  }
+
+  // Source de verite : le module, puis sessionStorage au demarrage (avant le
+  // premier effet React). Aucun jeton n'est ecrit ni logge ici.
+  const token = jeton ?? lireJetonDepuisStockage();
+  if (token) {
+    if (estJetonExpire(token)) {
+      declencherExpiration();
+      return Promise.reject(new ErreurApi(401, 'Jeton Google expire', config.url ?? ''));
+    }
+    jeton = token;
+    config.headers.set('Authorization', `Bearer ${token}`);
   }
   return config;
 });
 
 instance.interceptors.response.use(
   (reponse) => reponse,
-  (erreur: AxiosError) => {
+  (erreur: AxiosError | ErreurApi) => {
+    // Rejet synthetise par l'intercepteur de requete (jeton expire / session
+    // terminee) : il ne doit pas etre re-encapsule avec un statut 0.
+    if (erreur instanceof ErreurApi) return Promise.reject(erreur);
+
     const statut = erreur.response?.status ?? 0;
     const corps = erreur.response?.data ?? null;
     const message = messageDe(corps) ?? erreur.message ?? `HTTP ${statut}`;
 
     if (statut === 401) {
-      surExpiration?.();
+      // Arrete immediatement polls/retries et vide le jeton cote client.
+      declencherExpiration();
     }
 
     return Promise.reject(new ErreurApi(statut, message, erreur.config?.url ?? '', corps));
   },
 );
+
+function lireJetonDepuisStockage(): string | null {
+  try {
+    return sessionStorage.getItem(CLE_JETON_GOOGLE);
+  } catch {
+    return null;
+  }
+}
 
 function messageDe(corps: unknown): string | null {
   if (corps && typeof corps === 'object' && 'message' in corps) {
