@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.bson.types.ObjectId;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
@@ -37,4 +38,8 @@ public class Tournee {
     private ObjectId chefEquipeId;
 
     private List<EtapeCollecte> etapes;
+
+    /** Protection contre les mises a jour concurrentes de l'avancement (M6.4). */
+    @Version
+    private Long version;
 }

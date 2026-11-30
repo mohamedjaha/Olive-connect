@@ -8,6 +8,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.bson.types.ObjectId;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.util.List;
@@ -34,4 +35,8 @@ public class Ressource {
     private EtatRessource etat;
 
     private List<Creneau> indisponibilites;
+
+    /** Version optimiste : sert de verrou pour les reservations concurrentes (M6.4). */
+    @Version
+    private Long version;
 }
