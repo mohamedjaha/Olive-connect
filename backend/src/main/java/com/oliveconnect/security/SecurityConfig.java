@@ -8,14 +8,11 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2TokenValidator;
-import org.springframework.security.oauth2.jwt.JwtClaimValidator;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -51,31 +48,26 @@ public class SecurityConfig {
     @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}")
     private String issuerUri;
 
-    /** Client OAuth2 public : le jeton Google doit contenir cet audience. */
-    @Value("${GOOGLE_CLIENT_ID:}")
-    private String clientId;
-
     private final JwtAuthConverter jwtAuthConverter;
+    private final GoogleJwtValidators validateurs;
+    private final AuthenticationEntryPoint entreeNonAuthentifiee;
+    private final AccessDeniedHandler accesRefuse;
 
-    public SecurityConfig(JwtAuthConverter jwtAuthConverter) {
+    public SecurityConfig(JwtAuthConverter jwtAuthConverter,
+                          GoogleJwtValidators validateurs,
+                          AuthenticationEntryPoint entreeNonAuthentifiee,
+                          AccessDeniedHandler accesRefuse) {
         this.jwtAuthConverter = jwtAuthConverter;
+        this.validateurs = validateurs;
+        this.entreeNonAuthentifiee = entreeNonAuthentifiee;
+        this.accesRefuse = accesRefuse;
     }
 
-    /**
-     * Validateur explicite : signature JWKS Google + emetteur + expiration
-     * (JwtValidators) ET audience = client OAuth2 de l'application. Sans ce
-     * dernier, un jeton Google emis pour un autre client serait accepte.
-     */
+    /** Decodeur : signature JWKS Google + validateurs iss/exp/aud centralises. */
     @Bean
     public JwtDecoder jwtDecoder() {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
-        OAuth2TokenValidator<Jwt> validateurs = JwtValidators.createDefaultWithIssuer(issuerUri);
-        if (clientId != null && !clientId.isBlank()) {
-            validateurs = new DelegatingOAuth2TokenValidator<>(validateurs,
-                    new JwtClaimValidator<List<String>>("aud",
-                            audiences -> audiences != null && audiences.contains(clientId)));
-        }
-        decoder.setJwtValidator(validateurs);
+        decoder.setJwtValidator(validateurs.validateurs());
         return decoder;
     }
 
@@ -100,7 +92,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/public/**").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(
-                jwt -> jwt.jwtAuthenticationConverter(jwtAuthConverter)));
+                jwt -> jwt.jwtAuthenticationConverter(jwtAuthConverter)))
+            .exceptionHandling(erreurs -> erreurs
+                .authenticationEntryPoint(entreeNonAuthentifiee)
+                .accessDeniedHandler(accesRefuse));
 
         return http.build();
     }
