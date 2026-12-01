@@ -63,10 +63,10 @@ export function VergerCard({ verger, onEdit, onDelete, onView }: VergerCardProps
         </div>
       </CardContent>
       <CardFooter className="border-t border-solid px-5 py-3 entry-foot" style={{ borderColor: 'var(--color-rule)' }}>
-        <div className="flex items-center justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={() => onView(verger)}>Voir</Button>
-          <Button variant="secondary" size="sm" onClick={() => onEdit(verger)}>Modifier</Button>
-          <Button variant="danger" size="sm" onClick={() => onDelete(verger)}>Supprimer</Button>
+        <div className="flex flex-col sm:flex-row items-end justify-end gap-2 w-full">
+          <Button variant="ghost" size="sm" className="w-full sm:w-auto" onClick={() => onView(verger)}>Voir</Button>
+          <Button variant="secondary" size="sm" className="w-full sm:w-auto" onClick={() => onEdit(verger)}>Modifier</Button>
+          <Button variant="danger" size="sm" className="w-full sm:w-auto" onClick={() => onDelete(verger)}>Supprimer</Button>
         </div>
       </CardFooter>
     </Card>

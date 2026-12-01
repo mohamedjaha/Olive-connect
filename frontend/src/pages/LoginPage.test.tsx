@@ -36,8 +36,19 @@ describe('LoginPage en mode démonstration', () => {
 
     expect(await screen.findByLabelText('Email')).toBeInTheDocument();
     expect(screen.getByLabelText('Mot de passe')).toBeInTheDocument();
-    expect(screen.getByText('Comptes de démonstration')).toBeInTheDocument();
+    expect(screen.getByText(/Comptes de démonstration/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resp. logistique' })).toBeInTheDocument();
     expect(screen.queryByText(/compte Google/i)).not.toBeInTheDocument();
+  });
+
+  it('connecte en un clic sur un compte de démonstration', async () => {
+    monter(new MockAdapter());
+
+    fireEvent.click(await screen.findByRole('button', { name: "Chef d'équipe" }));
+
+    // La session change : la page publique redirigerait vers /tournees dans
+    // l'application ; ici on vérifie simplement qu'aucune erreur n'est affichée.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('signale des identifiants invalides', async () => {

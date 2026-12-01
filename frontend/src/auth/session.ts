@@ -116,7 +116,7 @@ export class MockAdapter implements SessionAdapter {
       roles: ['RESPONSABLE_COLLECTE'],
     },
     {
-      id: 'chef1',
+      id: 'chef-1',
       nom: 'Ahmed Trabelsi',
       email: 'chef@test.tn',
       roles: ['CHEF_EQUIPE'],
@@ -159,10 +159,36 @@ export class MockAdapter implements SessionAdapter {
   }
 
   async init(): Promise<void> {
-    // Pas de reprise automatique : l'utilisateur se connecte à chaque chargement.
-    this.session = null;
-    localStorage.removeItem(this.STORAGE_KEY);
+    // La session de démonstration survit à un rechargement (F5) tant qu'elle
+    // n'a pas expiré : sans cela, chaque actualisation renvoyait sur /login.
+    const reprise = this.reprendre();
+    this.session = reprise;
+    if (reprise) {
+      definirJeton(reprise.accessToken);
+    } else {
+      localStorage.removeItem(this.STORAGE_KEY);
+    }
     this.notify();
+  }
+
+  /** Relit la session stockée, en vérifiant la forme et l'expiration. */
+  private reprendre(): Session | null {
+    let brut: string | null = null;
+    try {
+      brut = localStorage.getItem(this.STORAGE_KEY);
+    } catch {
+      return null;
+    }
+    if (!brut) return null;
+
+    try {
+      const session = JSON.parse(brut) as Session;
+      if (!session?.user?.email || !session.user.roles?.length) return null;
+      if (!session.expiresAt || session.expiresAt <= Date.now()) return null;
+      return session;
+    } catch {
+      return null;
+    }
   }
 
   getSession(): Session | null {

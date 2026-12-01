@@ -31,6 +31,15 @@ const RecoltesListPage = lazy(() =>
 const AlertesListPage = lazy(() =>
   import('@/pages/AlertesListPage').then((m) => ({ default: m.AlertesListPage })),
 );
+const RessourcesListPage = lazy(() =>
+  import('@/pages/RessourcesListPage').then((m) => ({ default: m.RessourcesListPage })),
+);
+const TourneesListPage = lazy(() =>
+  import('@/pages/TourneesListPage').then((m) => ({ default: m.TourneesListPage })),
+);
+const ChefEquipeView = lazy(() =>
+  import('@/pages/ChefEquipeView').then((m) => ({ default: m.ChefEquipeView })),
+);
 
 function PageLoader() {
   return (
@@ -153,7 +162,15 @@ export const router = createBrowserRouter([
         path: 'tournees',
         element: (
           <ProtectedRoute allowedRoles={['RESPONSABLE_COLLECTE', 'CHEF_EQUIPE']}>
-            <PageEnPreparation titre="Tournées" />
+            <LazyPageWrapper Component={TourneesListPage} />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'chef-equipe',
+        element: (
+          <ProtectedRoute allowedRoles={['CHEF_EQUIPE']}>
+            <LazyPageWrapper Component={ChefEquipeView} />
           </ProtectedRoute>
         ),
       },
@@ -169,7 +186,7 @@ export const router = createBrowserRouter([
         path: 'ressources',
         element: (
           <ProtectedRoute allowedRoles={['RESPONSABLE_LOGISTIQUE']}>
-            <PageEnPreparation titre="Ressources" />
+            <LazyPageWrapper Component={RessourcesListPage} />
           </ProtectedRoute>
         ),
       },

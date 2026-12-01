@@ -16,12 +16,6 @@ const mocksActifs =
   import.meta.env.VITE_ENABLE_MOCKS !== 'false' &&
   modeAuthentification() === 'mock';
 
-if (mocksActifs) {
-  import('./mocks/browser').then(({ worker }) => {
-    worker.start();
-  });
-}
-
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -38,13 +32,29 @@ surExpirationSession(() => {
   queryClient.clear();
 });
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <SessionProvider>
-        <RouterProvider router={router} />
-        <ReactQueryDevtools initialIsOpen={false} />
-      </SessionProvider>
-    </QueryClientProvider>
-  </StrictMode>,
-)
+function demarrer(): void {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <SessionProvider>
+          <RouterProvider router={router} />
+          <ReactQueryDevtools initialIsOpen={false} />
+        </SessionProvider>
+      </QueryClientProvider>
+    </StrictMode>
+  )
+}
+
+/**
+ * Le service worker des mocks doit être prêt *avant* le premier rendu : sinon
+ * les requêtes du démarrage (notifications, listes) partent vers le proxy
+ * `/api` du backend, qui répond 401 et invalide la session de démonstration.
+ */
+if (mocksActifs) {
+  import('./mocks/browser')
+    .then(({ worker }) => worker.start({ onUnhandledFrame: 'bypass' }))
+    .catch(() => undefined)
+    .then(demarrer);
+} else {
+  demarrer();
+}

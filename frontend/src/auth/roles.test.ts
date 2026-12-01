@@ -34,7 +34,7 @@ describe('ROLE_HOME', () => {
 
   it('dirige chaque rôle vers son espace', () => {
     expect(accueilPourRole('AGRICULTEUR')).toBe('/vergers');
-    expect(accueilPourRole('CHEF_EQUIPE')).toBe('/tournees');
+    expect(accueilPourRole('CHEF_EQUIPE')).toBe('/chef-equipe');
     expect(accueilPourRole('RESPONSABLE_LOGISTIQUE')).toBe('/ressources');
     expect(accueilPourRole('ADMIN')).toBe('/admin');
     expect(accueilPourRole('ADMINISTRATEUR')).toBe('/admin');

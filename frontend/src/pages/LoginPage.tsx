@@ -16,6 +16,16 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>;
 
+/** Comptes de démonstration : un clic connecte directement, sans saisie. */
+const COMPTES_DEMO = [
+  { email: 'agri@test.tn', mdp: 'agri', role: 'Agriculteur' },
+  { email: 'collecte@test.tn', mdp: 'collecte', role: 'Resp. collecte' },
+  { email: 'chef@test.tn', mdp: 'chef', role: "Chef d'équipe" },
+  { email: 'logistique@test.tn', mdp: 'log', role: 'Resp. logistique' },
+  { email: 'pressoir@test.tn', mdp: 'press', role: 'Resp. pressoir' },
+  { email: 'admin@test.tn', mdp: 'admin', role: 'Administrateur' },
+];
+
 export function LoginPage() {
   const { login, isLoading, mode, connecterAvecJeton } = useSession();
   const [showPassword, setShowPassword] = useState(false);
@@ -61,6 +71,16 @@ export function LoginPage() {
       await connecterAvecJeton(jeton);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Connexion Google impossible');
+    }
+  };
+
+  /** Connexion immédiate sur un compte de démonstration. */
+  const connexionRapide = async (email: string, motDePasse: string) => {
+    setError(null);
+    try {
+      await login({ email, password: motDePasse });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Connexion impossible');
     }
   };
 
@@ -236,15 +256,22 @@ export function LoginPage() {
 
                   <div className="pt-4 border-t" style={{ borderColor: 'var(--color-rule)' }}>
                     <p className="text-xs font-medium mb-3" style={{ color: 'var(--color-muted)' }}>
-                      Comptes de démonstration
+                      Comptes de démonstration — cliquez pour vous connecter
                     </p>
-                    <div className="grid grid-cols-2 gap-2" style={{ fontFamily: 'var(--font-outlier)', fontSize: 'var(--text-xs)' }}>
-                      <span className="chip" style={{ cursor: 'default' }}>agri@test.tn / agri</span>
-                      <span className="chip" style={{ cursor: 'default' }}>collecte@test.tn / collecte</span>
-                      <span className="chip" style={{ cursor: 'default' }}>chef@test.tn / chef</span>
-                      <span className="chip" style={{ cursor: 'default' }}>logistique@test.tn / log</span>
-                      <span className="chip" style={{ cursor: 'default' }}>pressoir@test.tn / press</span>
-                      <span className="chip" style={{ cursor: 'default' }}>admin@test.tn / admin</span>
+                    <div className="grid grid-cols-2 gap-2" style={{ fontSize: 'var(--text-xs)' }}>
+                      {COMPTES_DEMO.map((compte) => (
+                        <button
+                          key={compte.email}
+                          type="button"
+                          onClick={() => connexionRapide(compte.email, compte.mdp)}
+                          disabled={isLoading}
+                          className="chip text-left"
+                          title={`${compte.email} / ${compte.mdp}`}
+                          style={{ cursor: 'pointer', opacity: isLoading ? 0.6 : 1 }}
+                        >
+                          {compte.role}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </>
