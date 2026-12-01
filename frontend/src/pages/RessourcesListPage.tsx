@@ -149,7 +149,7 @@ export function RessourcesListPage() {
                           </Badge>
                         </div>
                         <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
-                          {ressource.indisponibilites.length > 0
+                          {ressource.indisponibilites?.length > 0
                             ? `Indisponible : ${ressource.indisponibilites.map((c) => c.debut.slice(0, 16)).join(', ')}`
                             : 'Disponible en continu'
                           }
