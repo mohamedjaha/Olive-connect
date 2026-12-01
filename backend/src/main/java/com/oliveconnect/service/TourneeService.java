@@ -1,0 +1,356 @@
+package com.oliveconnect.service;
+
+import com.oliveconnect.dto.AvancementRequest;
+import com.oliveconnect.dto.TourneeRequest;
+import com.oliveconnect.model.Affectation;
+import com.oliveconnect.model.Creneau;
+import com.oliveconnect.model.EtapeCollecte;
+import com.oliveconnect.model.Ressource;
+import com.oliveconnect.model.Tournee;
+import com.oliveconnect.model.Utilisateur;
+import com.oliveconnect.model.enums.EtatRessource;
+import com.oliveconnect.model.enums.Role;
+import com.oliveconnect.model.enums.StatutAffectation;
+import com.oliveconnect.model.enums.StatutTournee;
+import com.oliveconnect.notification.TourneeAffecteeEvent;
+import com.oliveconnect.repository.AffectationRepository;
+import com.oliveconnect.repository.RessourceRepository;
+import com.oliveconnect.repository.TourneeRepository;
+import com.oliveconnect.repository.UtilisateurRepository;
+import com.oliveconnect.repository.VergerRepository;
+import com.oliveconnect.security.UtilisateurAuthentifie;
+import org.bson.types.ObjectId;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Planification des tournees de collecte et affectation des ressources
+ * (F3.2 / M6 Jahha #2-4).
+ * <p>
+ * Regles clefs :
+ * - les creneaux sont inclus dans la tournee, debut &lt; fin ;
+ * - chevauchement interdit : {@code debutA < finB && debutB < finA} sur une
+ *   meme ressource, y compris ses indisponibilites imbriquees ;
+ * - verrou optimiste : {@code findAndModify} avec la version courante pour
+ *   l'affectation et l'avancement, sinon 409 (concurrent modify).
+ */
+@Service
+public class TourneeService {
+
+    private final TourneeRepository tournees;
+    private final AffectationRepository affectations;
+    private final RessourceRepository ressources;
+    private final UtilisateurRepository utilisateurs;
+    private final VergerRepository vergers;
+    private final UtilisateurAuthentifie authentifie;
+    private final MongoTemplate mongo;
+    private final ApplicationEventPublisher evenements;
+
+    public TourneeService(TourneeRepository tournees,
+                          AffectationRepository affectations,
+                          RessourceRepository ressources,
+                          UtilisateurRepository utilisateurs,
+                          VergerRepository vergers,
+                          UtilisateurAuthentifie authentifie,
+                          MongoTemplate mongo,
+                          ApplicationEventPublisher evenements) {
+        this.tournees = tournees;
+        this.affectations = affectations;
+        this.ressources = ressources;
+        this.utilisateurs = utilisateurs;
+        this.vergers = vergers;
+        this.authentifie = authentifie;
+        this.mongo = mongo;
+        this.evenements = evenements;
+    }
+
+    /** Creation d'une tournee : etapes, reservations, evenement de notification. */
+    public Tournee creer(TourneeRequest request) {
+        authentifie.identifiant(utilisateurs);
+        if (!authentifie.aLeRole("RESPONSABLE_COLLECTE") && !authentifie.aLeRole("ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Role responsable de collecte ou admin requis");
+        }
+        if (request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Corps de requete obligatoire");
+        }
+
+        Instant debut = RessourceService.instant(request.getDateDebut(), "dateDebut");
+        Instant fin = RessourceService.instant(request.getDateFin(), "dateFin");
+        if (!debut.isBefore(fin)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La date de debut doit etre anterieure a la date de fin");
+        }
+
+        Utilisateur chef = utilisateurs.findById(objectId(request.getChefEquipeId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Chef d'equipe introuvable"));
+        if (chef.getRole() != Role.CHEF_EQUIPE || !Boolean.TRUE.equals(chef.getActif())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "L'utilisateur designe doit etre un chef d'equipe actif");
+        }
+        if (request.getVergers() == null || request.getVergers().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Au moins un verger est obligatoire");
+        }
+
+        List<EtapeCollecte> etapes = new ArrayList<>();
+        int ordreParDefaut = 1;
+        for (TourneeRequest.EtapeRequest etape : request.getVergers()) {
+            ObjectId vergerId = objectId(etape.getVergerId());
+            if (!vergers.existsById(vergerId)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Verger introuvable");
+            }
+            etapes.add(EtapeCollecte.builder()
+                    .vergerId(vergerId)
+                    .ordre(etape.getOrdre() == null ? ordreParDefaut : etape.getOrdre())
+                    .avancement(0.0)
+                    .quantiteRecolteeKg(0.0)
+                    .demandeId(etape.getDemandeId() == null ? null : objectId(etape.getDemandeId()))
+                    .build());
+            ordreParDefaut++;
+        }
+
+        List<TourneeRequest.RessourcePlanningRequest> plannings = request.getRessources() == null
+                ? List.of() : request.getRessources();
+        // 1. Pre-controle : refuser un chevauchement avant d'ecrire la tournee.
+        for (TourneeRequest.RessourcePlanningRequest planning : plannings) {
+            verifierCreneau(debut, fin, planning);
+        }
+
+        Tournee tournee = tournees.insert(Tournee.builder()
+                .dateDebut(debut)
+                .dateFin(fin)
+                .statut(StatutTournee.PLANIFIEE)
+                .chefEquipeId(chef.getId())
+                .etapes(etapes)
+                .build());
+
+        // 2. Reservations avec verrou optimiste sur chaque ressource.
+        List<Affectation> creees = new ArrayList<>();
+        try {
+            for (TourneeRequest.RessourcePlanningRequest planning : plannings) {
+                creees.add(reserver(tournee.getId(), planning));
+            }
+        } catch (RuntimeException exception) {
+            creees.forEach(affectations::delete);
+            tournees.delete(tournee);
+            throw exception;
+        }
+
+        // 3. M5 : notification du chef d'equipe affecte.
+        evenements.publishEvent(new TourneeAffecteeEvent(tournee.getId(), chef.getId()));
+        return tournee;
+    }
+
+    public List<Tournee> lister(StatutTournee statut, ObjectId chefEquipeId) {
+        authentifie.identifiant(utilisateurs);
+        List<Tournee> resultat = tournees.findAll();
+        if (estChef()) {
+            ObjectId moi = authentifie.identifiant(utilisateurs);
+            resultat = resultat.stream()
+                    .filter(t -> moi.equals(t.getChefEquipeId()))
+                    .toList();
+        } else if (!authentifie.aLeRole("RESPONSABLE_COLLECTE") && !authentifie.aLeRole("ADMIN")
+                && !authentifie.aLeRole("RESPONSABLE_LOGISTIQUE")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acces aux tournees interdit");
+        }
+        if (statut != null) {
+            resultat = resultat.stream().filter(t -> t.getStatut() == statut).toList();
+        }
+        if (chefEquipeId != null) {
+            resultat = resultat.stream()
+                    .filter(t -> chefEquipeId.equals(t.getChefEquipeId()))
+                    .toList();
+        }
+        return resultat;
+    }
+
+    public Tournee consulter(ObjectId tourneeId) {
+        authentifie.identifiant(utilisateurs);
+        Tournee tournee = tournees.findById(tourneeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Tournee introuvable"));
+        verifierAcces(tournee);
+        return tournee;
+    }
+
+    /**
+     * Mise a jour atomique de l'avancement d'une etape. La condition sur
+     * {@code version} rejette une requete concurrente avec 409.
+     */
+    public Tournee mettreAJourAvancement(ObjectId tourneeId, AvancementRequest request) {
+        ObjectId appelant = authentifie.identifiant(utilisateurs);
+        if (!authentifie.aLeRole("CHEF_EQUIPE")
+                && !authentifie.aLeRole("RESPONSABLE_COLLECTE")
+                && !authentifie.aLeRole("ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Mise a jour d'avancement interdite");
+        }
+        if (request == null || request.getVergerId() == null || request.getAvancement() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Verger et avancement obligatoires");
+        }
+        double avancement = request.getAvancement();
+        if (avancement < 0 || avancement > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "L'avancement doit etre compris entre 0 et 100");
+        }
+
+        Tournee tournee = tournees.findById(tourneeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Tournee introuvable"));
+        verifierAcces(tournee);
+
+        ObjectId vergerId = objectId(request.getVergerId());
+        int index = -1;
+        for (int i = 0; i < tournee.getEtapes().size(); i++) {
+            if (vergerId.equals(tournee.getEtapes().get(i).getVergerId())) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Etape introuvable dans cette tournee");
+        }
+
+        Update update = new Update()
+                .set("etapes." + index + ".avancement", avancement)
+                .inc("version", 1);
+        if (request.getQuantiteRecolteeKg() != null) {
+            update.set("etapes." + index + ".quantiteRecolteeKg", request.getQuantiteRecolteeKg());
+        }
+        boolean toutTermine = tournee.getEtapes().stream()
+                .mapToDouble(e -> vergerId.equals(e.getVergerId()) ? avancement
+                        : (e.getAvancement() == null ? 0.0 : e.getAvancement()))
+                .allMatch(a -> a >= 100.0);
+        if (toutTermine) {
+            update.set("statut", StatutTournee.TERMINEE);
+        } else if (tournee.getStatut() == StatutTournee.PLANIFIEE && avancement > 0) {
+            update.set("statut", StatutTournee.EN_COURS);
+        }
+
+        Long versionAttendue = request.getVersion() != null
+                ? request.getVersion() : tournee.getVersion();
+        Query query = new Query(Criteria.where("_id").is(tourneeId));
+        if (versionAttendue != null) {
+            query.addCriteria(Criteria.where("version").is(versionAttendue));
+        }
+        Tournee miseAJour = mongo.findAndModify(query, update,
+                FindAndModifyOptions.options().returnNew(true), Tournee.class);
+        if (miseAJour == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Tournee modifiee simultanement");
+        }
+        return miseAJour;
+    }
+
+    // ---------- Reservations et chevauchement ----------
+
+    private void verifierCreneau(Instant debutTournee, Instant finTournee,
+                                 TourneeRequest.RessourcePlanningRequest planning) {
+        Ressource ressource = ressources.findById(objectId(planning.getRessourceId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Ressource introuvable"));
+        Instant debut = RessourceService.instant(planning.getDebut(), "debut");
+        Instant fin = RessourceService.instant(planning.getFin(), "fin");
+        verifierChevauchement(ressource, debut, fin, debutTournee, finTournee);
+    }
+
+    private Affectation reserver(ObjectId tourneeId,
+                                 TourneeRequest.RessourcePlanningRequest planning) {
+        ObjectId ressourceId = objectId(planning.getRessourceId());
+        Ressource ressource = ressources.findById(ressourceId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Ressource introuvable"));
+        Instant debut = RessourceService.instant(planning.getDebut(), "debut");
+        Instant fin = RessourceService.instant(planning.getFin(), "fin");
+
+        // findAndModify sur la version : serialize les reservations concurrentes.
+        Query verrou = new Query(Criteria.where("_id").is(ressourceId));
+        if (ressource.getVersion() != null) {
+            verrou.addCriteria(Criteria.where("version").is(ressource.getVersion()));
+        }
+        Ressource apresVerrou = mongo.findAndModify(verrou,
+                new Update().inc("version", 1),
+                FindAndModifyOptions.options().returnNew(true), Ressource.class);
+        if (apresVerrou == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ressource modifiee simultanement");
+        }
+
+        // Re-controle apres acquisition du verrou.
+        verifierChevauchement(apresVerrou, debut, fin, null, null);
+
+        return affectations.insert(Affectation.builder()
+                .debut(debut)
+                .fin(fin)
+                .statut(StatutAffectation.RESERVEE)
+                .tourneeId(tourneeId)
+                .ressourceId(ressourceId)
+                .build());
+    }
+
+    private void verifierChevauchement(Ressource ressource, Instant debut, Instant fin,
+                                       Instant debutTournee, Instant finTournee) {
+        if (ressource.getEtat() != EtatRessource.OPERATIONNELLE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ressource indisponible (etat " + ressource.getEtat() + ")");
+        }
+        if (!debut.isBefore(fin)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Le debut du creneau doit etre anterieur a sa fin");
+        }
+        if (debutTournee != null && (debut.isBefore(debutTournee) || fin.isAfter(finTournee))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Le creneau doit etre inclus dans la tournee");
+        }
+        if (ressource.getIndisponibilites() != null
+                && ressource.getIndisponibilites().stream()
+                        .anyMatch(c -> chevauche(c, debut, fin))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Creneau chevauchant une indisponibilite de la ressource");
+        }
+        boolean conflit = affectations.existeChevauchement(ressource.getId(), debut, fin);
+        if (conflit) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Creneau deja reserve pour cette ressource");
+        }
+    }
+
+    /** debutA < finB && debutB < finA : deux creneaux contigus ne chevauchent pas. */
+    private boolean chevauche(Creneau c, Instant debut, Instant fin) {
+        return c.getDebut() != null && c.getFin() != null
+                && c.getDebut().isBefore(fin) && debut.isBefore(c.getFin());
+    }
+
+    private void verifierAcces(Tournee tournee) {
+        if (estChef() && !authentifie.identifiant(utilisateurs).equals(tournee.getChefEquipeId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Cette tournee n'est pas affectee a ce chef d'equipe");
+        }
+    }
+
+    private boolean estChef() {
+        return authentifie.aLeRole("CHEF_EQUIPE");
+    }
+
+    private ObjectId objectId(String valeur) {
+        if (valeur == null || !ObjectId.isValid(valeur)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Identifiant invalide");
+        }
+        return new ObjectId(valeur);
+    }
+}

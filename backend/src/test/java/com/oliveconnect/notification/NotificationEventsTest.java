@@ -42,8 +42,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * creation et la persistance d'une notification, visible au prochain poll.
  */
 @SpringBootTest(properties = {
-        "spring.data.mongodb.uri=mongodb://127.0.0.1:27017/oliveconnect_m5_test",
-        "spring.data.mongodb.database=oliveconnect_m5_test",
+        "spring.data.mongodb.uri=mongodb://127.0.0.1:27017/oliveconnect_m5_events_test",
+        "spring.data.mongodb.database=oliveconnect_m5_events_test",
         "spring.data.mongodb.auto-index-creation=false"
 })
 @AutoConfigureMockMvc
@@ -65,7 +65,7 @@ class NotificationEventsTest {
 
     @BeforeAll
     void preparerBase() {
-        assertEquals("oliveconnect_m5_test", mongo.getDb().getName());
+        assertEquals("oliveconnect_m5_events_test", mongo.getDb().getName());
         mongo.getDb().drop();
         agriculteur = utilisateur(Role.AGRICULTEUR, true);
         responsable1 = utilisateur(Role.RESPONSABLE_COLLECTE, true);

@@ -79,11 +79,21 @@ export function SessionProvider({ children, adapter: adapterImpose }: SessionPro
     definirJeton(session?.accessToken ?? null);
   }, [session?.accessToken]);
 
-  // Un 401 côté API déconnecte la session au lieu de laisser un état incohérent.
+  // Un 401 côté API : deconnecte puis redirige vers la connexion. Le cache
+  // React Query est vide par le branchement global de main.tsx (qui detient
+  // le QueryClient), et le client HTTP a deja jete le jeton.
   useEffect(
     () =>
       surExpirationSession(() => {
+        // Mode démonstration : le jeton « mock » n'est pas valide pour le
+        // backend. Un 401 vient forcément d'une route non mockée relayée au
+        // serveur : on ne déconnecte pas, sinon la page se vide toute seule.
+        if (adapter.mode === 'mock') return;
+
         void adapter.logout();
+        if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+          window.location.assign('/login');
+        }
       }),
     [adapter],
   );
@@ -142,6 +152,18 @@ export function useSession(): SessionContextValue {
     throw new Error('useSession must be used within a SessionProvider');
   }
   return context;
+}
+
+/**
+ * Autorise les requetes authentifiees : ni chargement initial, ni absence de
+ * session, ni profil incomplet. Sans provider (tests unitaires, storybooks),
+ * on conserve le comportement historique pour ne pas casser les rendus isolés.
+ * Toutes les queries backend doivent passer par ce garde-fou.
+ */
+export function useApiPrete(): boolean {
+  const context = useContext(SessionContext);
+  if (!context) return true;
+  return !context.isLoading && context.isAuthenticated && context.profilComplet;
 }
 
 /**

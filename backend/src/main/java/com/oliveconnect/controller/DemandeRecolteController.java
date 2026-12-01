@@ -81,6 +81,7 @@ public class DemandeRecolteController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('AGRICULTEUR')")
     @Operation(summary = "Modifier une demande", description = "Modification par l'agriculteur avant demarrage : type, "
             + "date souhaitee et motif. Apres demarrage l'API refuse (409).")
     @SecurityRequirement(name = "bearerAuth")

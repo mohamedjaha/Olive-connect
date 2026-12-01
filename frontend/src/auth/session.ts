@@ -10,7 +10,7 @@
  * changer de mode ne touche qu'une variable d'environnement.
  */
 
-import { definirJeton, ErreurApi } from '@/api/client';
+import { definirJeton, ErreurApi, CLE_JETON_GOOGLE } from '@/api/client';
 import { utilisateursApi, type Profil } from '@/api/utilisateurs';
 import { decoderJetonGoogle, deconnecterGoogle, type JetonGoogle } from './googleIdentity';
 import { normaliserRole, type Role } from './roles';
@@ -116,7 +116,7 @@ export class MockAdapter implements SessionAdapter {
       roles: ['RESPONSABLE_COLLECTE'],
     },
     {
-      id: 'chef1',
+      id: 'chef-1',
       nom: 'Ahmed Trabelsi',
       email: 'chef@test.tn',
       roles: ['CHEF_EQUIPE'],
@@ -159,10 +159,36 @@ export class MockAdapter implements SessionAdapter {
   }
 
   async init(): Promise<void> {
-    // Pas de reprise automatique : l'utilisateur se connecte à chaque chargement.
-    this.session = null;
-    localStorage.removeItem(this.STORAGE_KEY);
+    // La session de démonstration survit à un rechargement (F5) tant qu'elle
+    // n'a pas expiré : sans cela, chaque actualisation renvoyait sur /login.
+    const reprise = this.reprendre();
+    this.session = reprise;
+    if (reprise) {
+      definirJeton(reprise.accessToken);
+    } else {
+      localStorage.removeItem(this.STORAGE_KEY);
+    }
     this.notify();
+  }
+
+  /** Relit la session stockée, en vérifiant la forme et l'expiration. */
+  private reprendre(): Session | null {
+    let brut: string | null = null;
+    try {
+      brut = localStorage.getItem(this.STORAGE_KEY);
+    } catch {
+      return null;
+    }
+    if (!brut) return null;
+
+    try {
+      const session = JSON.parse(brut) as Session;
+      if (!session?.user?.email || !session.user.roles?.length) return null;
+      if (!session.expiresAt || session.expiresAt <= Date.now()) return null;
+      return session;
+    } catch {
+      return null;
+    }
   }
 
   getSession(): Session | null {
@@ -235,8 +261,6 @@ export class MockAdapter implements SessionAdapter {
 /* ------------------------------------------------------------------------- */
 /* Google OIDC                                                                */
 /* ------------------------------------------------------------------------- */
-
-const CLE_JETON = 'oliveconnect_jeton_google';
 
 function utilisateurDepuisProfil(profil: Profil): User {
   const nomComplet = [profil.prenom, profil.nom].filter(Boolean).join(' ').trim();
@@ -343,7 +367,7 @@ export class OIDCAdapter implements SessionAdapter {
 
     // Le jeton alimente l'intercepteur Axios avant l'appel de profil.
     definirJeton(jeton);
-    sessionStorage.setItem(CLE_JETON, jeton);
+    sessionStorage.setItem(CLE_JETON_GOOGLE, jeton);
     this.session = sessionDepuisJeton(jeton, charge, 'VISITEUR', false);
 
     try {
@@ -413,7 +437,7 @@ export class OIDCAdapter implements SessionAdapter {
 
   private lireJetonStocke(): string | null {
     try {
-      return sessionStorage.getItem(CLE_JETON);
+      return sessionStorage.getItem(CLE_JETON_GOOGLE);
     } catch {
       return null;
     }
@@ -421,7 +445,7 @@ export class OIDCAdapter implements SessionAdapter {
 
   private effacerJeton(): void {
     try {
-      sessionStorage.removeItem(CLE_JETON);
+      sessionStorage.removeItem(CLE_JETON_GOOGLE);
     } catch {
       // Stockage indisponible (navigation privée stricte) : rien à nettoyer.
     }

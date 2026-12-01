@@ -1,160 +1,219 @@
 package com.oliveconnect.service;
 
+import com.oliveconnect.dto.CreneauDto;
+import com.oliveconnect.dto.RessourceRequest;
+import com.oliveconnect.dto.RessourceUpdateRequest;
 import com.oliveconnect.model.Creneau;
 import com.oliveconnect.model.Ressource;
 import com.oliveconnect.model.enums.CategorieRessource;
 import com.oliveconnect.model.enums.EtatRessource;
+import com.oliveconnect.model.enums.StatutAffectation;
 import com.oliveconnect.repository.AffectationRepository;
 import com.oliveconnect.repository.RessourceRepository;
 import com.oliveconnect.repository.UtilisateurRepository;
 import com.oliveconnect.security.UtilisateurAuthentifie;
 import org.bson.types.ObjectId;
-import org.springframework.data.mongodb.core.FindAndModifyOptions;
-import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Gestion des ressources mobilisables (F3.1, M6 Sof #3 et Jahha #1).
+ * <p>
+ * Quatre categories : OUVRIER, TRACTEUR, BENNE, MATERIEL. La disponibilite
+ * est derivee de l'etat, des indisponibilites imbriquees et des affectations
+ * actives ; aucune colonne "disponible" n'est persistee (regle UML V3).
+ */
 @Service
 public class RessourceService {
+
     private final RessourceRepository ressources;
     private final AffectationRepository affectations;
     private final UtilisateurRepository utilisateurs;
     private final UtilisateurAuthentifie authentifie;
-    private final MongoTemplate mongo;
 
-    public RessourceService(RessourceRepository ressources, AffectationRepository affectations,
-                            UtilisateurRepository utilisateurs, UtilisateurAuthentifie authentifie,
-                            MongoTemplate mongo) {
+    public RessourceService(RessourceRepository ressources,
+                            AffectationRepository affectations,
+                            UtilisateurRepository utilisateurs,
+                            UtilisateurAuthentifie authentifie) {
         this.ressources = ressources;
         this.affectations = affectations;
         this.utilisateurs = utilisateurs;
         this.authentifie = authentifie;
-        this.mongo = mongo;
     }
 
-    public Ressource creer(String nom, CategorieRessource categorie, EtatRessource etat) {
-        return creer(nom, categorie, etat, List.of());
+    public Ressource creer(RessourceRequest request) {
+        exigerGestionnaire();
+        if (request == null || request.getNom() == null || request.getNom().isBlank()
+                || request.getCategorie() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Nom et categorie obligatoires");
+        }
+        Ressource ressource = Ressource.builder()
+                .nom(request.getNom().trim())
+                .categorie(request.getCategorie())
+                .etat(request.getEtat() == null ? EtatRessource.OPERATIONNELLE : request.getEtat())
+                .indisponibilites(creneaux(request.getIndisponibilites()))
+                .build();
+        return ressources.insert(ressource);
     }
 
-    public Ressource creer(String nom, CategorieRessource categorie, EtatRessource etat,
-                            List<Creneau> indisponibilites) {
-        exigerGestion();
-        verifierChamps(nom, categorie, etat);
-        return ressources.insert(Ressource.builder().nom(nom.trim()).categorie(categorie)
-                .etat(etat).indisponibilites(validerCreneaux(indisponibilites)).build());
+    public List<Ressource> lister(CategorieRessource categorie, EtatRessource etat, Boolean disponible) {
+        exigerLecteur();
+        List<Ressource> resultat;
+        if (categorie != null && etat != null) {
+            resultat = ressources.findByCategorieAndEtat(categorie, etat);
+        } else if (categorie != null) {
+            resultat = ressources.findByCategorie(categorie);
+        } else if (etat != null) {
+            resultat = ressources.findByEtat(etat);
+        } else {
+            resultat = ressources.findAll();
+        }
+        if (disponible != null) {
+            resultat = resultat.stream()
+                    .filter(r -> estDisponibleMaintenant(r) == disponible)
+                    .toList();
+        }
+        return resultat;
     }
 
-    public Ressource consulter(ObjectId id) {
-        exigerLecture();
-        return trouver(id);
+    public Ressource consulter(ObjectId ressourceId) {
+        exigerLecteur();
+        return charger(ressourceId);
     }
 
-    public Ressource modifierEtat(ObjectId id, EtatRessource etat) {
-        exigerGestion();
-        if (etat == null) throw erreur(HttpStatus.BAD_REQUEST, "Etat obligatoire");
-        return appliquer(id, new Update().set("etat", etat));
+    public Ressource modifier(ObjectId ressourceId, RessourceUpdateRequest request) {
+        exigerGestionnaire();
+        if (request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Corps de requete obligatoire");
+        }
+        Ressource ressource = charger(ressourceId);
+        if (request.getEtat() != null) {
+            ressource.setEtat(request.getEtat());
+        }
+        if (request.getIndisponibilites() != null) {
+            ressource.setIndisponibilites(creneaux(request.getIndisponibilites()));
+        }
+        // @Version : ecriture rejetee si une autre requete a modifie la ressource.
+        return ressources.save(ressource);
     }
 
-    // Modification des informations de base sans effacer les indisponibilites.
-    public Ressource modifier(ObjectId id, String nom, CategorieRessource categorie, EtatRessource etat) {
-        exigerGestion();
-        verifierChamps(nom, categorie, etat);
-        return appliquer(id, new Update().set("nom", nom.trim()).set("categorie", categorie).set("etat", etat));
+    public void supprimer(ObjectId ressourceId) {
+        exigerGestionnaire();
+        Ressource ressource = charger(ressourceId);
+        List<StatutAffectation> actifs = List.of(StatutAffectation.RESERVEE, StatutAffectation.EN_COURS);
+        if (!affectations.findByRessourceIdAndStatutIn(ressource.getId(), actifs).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ressource encore affectee a une tournee active");
+        }
+        ressources.delete(ressource);
     }
 
-    // Sans periode : liste par categorie (ou toutes). Avec disponible=true/false : periode obligatoire.
-    public List<Ressource> lister(CategorieRessource categorie, Instant debut, Instant fin, Boolean disponible) {
-        exigerLecture();
-        if (debut != null || fin != null || disponible != null) verifierPeriode(debut, fin);
-        List<Ressource> resultat = categorie == null ? ressources.findAll() : ressources.findByCategorie(categorie);
-        if (disponible == null) return resultat;
-        return resultat.stream().filter(r -> disponible.equals(disponibleSur(r, debut, fin, null))).toList();
+    /** Disponibilite a l'instant present, a la precision BSON (milliseconde). */
+    public boolean estDisponibleMaintenant(Ressource ressource) {
+        Instant maintenant = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        return disponibleSur(ressource, maintenant, maintenant.plusMillis(1));
     }
 
+    /** Disponibilite sur un intervalle semi-ouvert [debut, fin). */
     public boolean estDisponible(ObjectId id, Instant debut, Instant fin) {
-        return estDisponible(id, debut, fin, null);
-    }
-
-    // Pour la modification d'une affectation : ignorer uniquement cette affectation.
-    // Le futur TourneeService doit verifier lui-meme que cette affectation est bien celle modifiee.
-    public boolean estDisponible(ObjectId id, Instant debut, Instant fin, ObjectId affectationIgnoree) {
-        exigerLecture();
+        exigerLecteur();
         verifierPeriode(debut, fin);
-        return disponibleSur(trouver(id), debut, fin, affectationIgnoree);
+        return disponibleSur(charger(id), debut, fin);
     }
 
-    private boolean disponibleSur(Ressource r, Instant debut, Instant fin, ObjectId ignoree) {
-        if (r.getEtat() != EtatRessource.OPERATIONNELLE) return false;
-        if (r.getIndisponibilites() != null) {
-            for (Creneau c : r.getIndisponibilites()) {
-                // Donnees anciennes malformees : ne pas annoncer la ressource disponible.
+    private boolean disponibleSur(Ressource ressource, Instant debut, Instant fin) {
+        if (ressource.getEtat() != EtatRessource.OPERATIONNELLE) {
+            return false;
+        }
+        if (ressource.getIndisponibilites() != null) {
+            for (Creneau c : ressource.getIndisponibilites()) {
+                // Une ancienne indisponibilite malformee ne doit pas annoncer une ressource libre.
                 if (c == null || c.getDebut() == null || c.getFin() == null
-                        || !c.getDebut().isBefore(c.getFin())) return false;
-                if (c.getDebut().isBefore(fin) && debut.isBefore(c.getFin())) return false;
+                        || !c.getDebut().isBefore(c.getFin())) {
+                    return false;
+                }
+                if (c.getDebut().isBefore(fin) && debut.isBefore(c.getFin())) {
+                    return false;
+                }
             }
         }
-        return ignoree == null
-                ? !affectations.existeChevauchement(r.getId(), debut, fin)
-                : !affectations.existeChevauchementHorsAffectation(r.getId(), debut, fin, ignoree);
+        return !affectations.existeChevauchement(ressource.getId(), debut, fin);
     }
 
-    private Ressource trouver(ObjectId id) {
-        if (id == null) throw erreur(HttpStatus.BAD_REQUEST, "Identifiant obligatoire");
-        return ressources.findById(id).orElseThrow(() -> erreur(HttpStatus.NOT_FOUND, "Ressource introuvable"));
-    }
-
-    private Ressource appliquer(ObjectId id, Update update) {
-        if (id == null) throw erreur(HttpStatus.BAD_REQUEST, "Identifiant obligatoire");
-        Ressource r = mongo.findAndModify(Query.query(Criteria.where("_id").is(id)), update,
-                FindAndModifyOptions.options().returnNew(true), Ressource.class);
-        if (r == null) throw erreur(HttpStatus.NOT_FOUND, "Ressource introuvable");
-        return r;
-    }
-
-    private void verifierChamps(String nom, CategorieRessource categorie, EtatRessource etat) {
-        if (nom == null || nom.isBlank() || categorie == null || etat == null)
-            throw erreur(HttpStatus.BAD_REQUEST, "Nom, categorie et etat obligatoires");
-    }
-
-    private List<Creneau> validerCreneaux(List<Creneau> liste) {
-        if (liste == null) return new ArrayList<>();
-        for (Creneau c : liste) {
-            if (c == null) throw erreur(HttpStatus.BAD_REQUEST, "Creneau invalide");
-            verifierPeriode(c.getDebut(), c.getFin());
+    private Ressource charger(ObjectId ressourceId) {
+        if (ressourceId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Identifiant invalide");
         }
-        return new ArrayList<>(liste);
+        return ressources.findById(ressourceId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Ressource introuvable"));
     }
 
-    private void verifierPeriode(Instant debut, Instant fin) {
-        // MongoDB stocke les dates a la milliseconde.
+    private List<Creneau> creneaux(List<CreneauDto> dto) {
+        if (dto == null) {
+            return List.of();
+        }
+        return dto.stream().map(c -> {
+            if (c == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Creneau invalide");
+            }
+            Instant debut = instant(c.getDebut(), "debut");
+            Instant fin = instant(c.getFin(), "fin");
+            verifierPeriode(debut, fin);
+            return Creneau.builder().debut(debut).fin(fin).build();
+        }).toList();
+    }
+
+    private static void verifierPeriode(Instant debut, Instant fin) {
         if (debut == null || fin == null || !debut.isBefore(fin)
                 || !debut.equals(debut.truncatedTo(ChronoUnit.MILLIS))
-                || !fin.equals(fin.truncatedTo(ChronoUnit.MILLIS)))
-            throw erreur(HttpStatus.BAD_REQUEST, "Debut et fin valides, debut < fin, precision milliseconde maximale");
+                || !fin.equals(fin.truncatedTo(ChronoUnit.MILLIS))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Debut et fin valides, debut < fin, precision milliseconde maximale");
+        }
     }
 
-    private void exigerGestion() {
+    /** Parse une date ISO-8601, a la precision BSON. */
+    static Instant instant(String valeur, String champ) {
+        if (valeur == null || valeur.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, champ + " obligatoire");
+        }
+        Instant date;
+        try {
+            date = Instant.parse(valeur);
+        } catch (RuntimeException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    champ + " invalide (format ISO-8601 attendu)");
+        }
+        if (!date.equals(date.truncatedTo(ChronoUnit.MILLIS))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    champ + " : precision milliseconde maximale");
+        }
+        return date;
+    }
+
+    private void exigerGestionnaire() {
         authentifie.identifiant(utilisateurs);
-        if (!authentifie.aLeRole("RESPONSABLE_LOGISTIQUE"))
-            throw erreur(HttpStatus.FORBIDDEN, "Gestion reservee au responsable logistique");
+        if (!authentifie.aLeRole("RESPONSABLE_LOGISTIQUE") && !authentifie.aLeRole("ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Role responsable logistique ou admin requis");
+        }
     }
 
-    private void exigerLecture() {
+    private void exigerLecteur() {
         authentifie.identifiant(utilisateurs);
-        if (!authentifie.aLeRole("RESPONSABLE_LOGISTIQUE") && !authentifie.aLeRole("RESPONSABLE_COLLECTE")
-                && !authentifie.aLeRole("ADMIN"))
-            throw erreur(HttpStatus.FORBIDDEN, "Acces aux ressources interdit");
-    }
-
-    private ResponseStatusException erreur(HttpStatus statut, String message) {
-        return new ResponseStatusException(statut, message);
+        if (!authentifie.aLeRole("RESPONSABLE_LOGISTIQUE")
+                && !authentifie.aLeRole("RESPONSABLE_COLLECTE")
+                && !authentifie.aLeRole("CHEF_EQUIPE")
+                && !authentifie.aLeRole("ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Acces aux ressources interdit");
+        }
     }
 }

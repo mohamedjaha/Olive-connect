@@ -196,14 +196,28 @@ describe('MockAdapter : régression', () => {
     );
   });
 
-  it('ne reprend pas de session au rechargement', async () => {
+  it('reprend la session au rechargement tant qu’elle n’a pas expiré', async () => {
     const premier = new MockAdapter();
     await premier.login({ email: 'agri@test.tn', password: 'agri' });
     expect(premier.getSession()).not.toBeNull();
 
     const second = new MockAdapter();
     await second.init();
+    expect(second.getSession()?.user?.email).toBe('agri@test.tn');
+  });
+
+  it('ignore une session stockée expirée', async () => {
+    const premier = new MockAdapter();
+    await premier.login({ email: 'agri@test.tn', password: 'agri' });
+
+    const cle = 'oliveconnect_session';
+    const stockee = JSON.parse(localStorage.getItem(cle) ?? '{}');
+    localStorage.setItem(cle, JSON.stringify({ ...stockee, expiresAt: Date.now() - 1000 }));
+
+    const second = new MockAdapter();
+    await second.init();
     expect(second.getSession()).toBeNull();
+    expect(localStorage.getItem(cle)).toBeNull();
   });
 });
 

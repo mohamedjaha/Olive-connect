@@ -1,9 +1,16 @@
 package com.oliveconnect.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.oliveconnect.dto.AvancementRequest;
+import com.oliveconnect.dto.CreneauDto;
 import com.oliveconnect.dto.DemandeRecolteRequest;
 import com.oliveconnect.dto.DemandeRecolteResponse;
 import com.oliveconnect.dto.LocalisationDto;
+import com.oliveconnect.dto.RessourceRequest;
+import com.oliveconnect.dto.RessourceResponse;
+import com.oliveconnect.dto.RessourceUpdateRequest;
+import com.oliveconnect.dto.TourneeRequest;
+import com.oliveconnect.dto.TourneeResponse;
 import com.oliveconnect.dto.VergerRequest;
 import com.oliveconnect.dto.VergerResponse;
 import io.swagger.v3.core.converter.AnnotatedType;
@@ -13,6 +20,7 @@ import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.SpecVersion;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import org.springdoc.core.customizers.OpenApiCustomizer;
@@ -31,12 +39,22 @@ import java.util.List;
 @Configuration
 public class OpenApiConfig {
 
-    private static final List<Class<?>> F1_DTOS = List.of(
+    private static final String BEARER_AUTH = "bearerAuth";
+
+    private static final List<Class<?>> DOCUMENTED_DTOS = List.of(
             LocalisationDto.class,
             VergerRequest.class,
             VergerResponse.class,
             DemandeRecolteRequest.class,
-            DemandeRecolteResponse.class);
+            DemandeRecolteResponse.class,
+            // F3 (M6) : schemas des ressources et tournees.
+            CreneauDto.class,
+            RessourceRequest.class,
+            RessourceResponse.class,
+            RessourceUpdateRequest.class,
+            TourneeRequest.class,
+            TourneeResponse.class,
+            AvancementRequest.class);
 
     @Bean
     public OpenAPI oliveConnectOpenAPI() {
@@ -52,8 +70,12 @@ public class OpenApiConfig {
                         .version("0.1.0")
                         .description("API de gestion de la collecte des olives - cooperative de Sfax"))
                 .servers(List.of(new Server().url("/").description("Serveur local")))
+                // Exigence globale : chaque operation protegee herite du cadenas
+                // et Swagger UI joint l'en-tete Authorization apres "Authorize".
+                // Les endpoints publics se desactivent via @SecurityRequirements().
+                .addSecurityItem(new SecurityRequirement().addList(BEARER_AUTH))
                 .components(new Components()
-                        .addSecuritySchemes("bearerAuth", bearerAuth));
+                        .addSecuritySchemes(BEARER_AUTH, bearerAuth));
     }
 
     @Bean
@@ -66,7 +88,7 @@ public class OpenApiConfig {
             if (existing == null) {
                 openApi.setComponents(components);
             }
-            for (Class<?> dtoClass : F1_DTOS) {
+            for (Class<?> dtoClass : DOCUMENTED_DTOS) {
                 var schemas = ModelConverters.getInstance().readAll(new AnnotatedType(dtoClass));
                 schemas.forEach(components::addSchemas);
             }

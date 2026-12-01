@@ -1,5 +1,6 @@
 package com.oliveconnect.security;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -7,7 +8,11 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -37,10 +42,33 @@ public class SecurityConfig {
             "http://localhost:3000", // alternative CRA
             "http://127.0.0.1:5173");
 
-    private final JwtAuthConverter jwtAuthConverter;
+    @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}")
+    private String jwkSetUri;
 
-    public SecurityConfig(JwtAuthConverter jwtAuthConverter) {
+    @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}")
+    private String issuerUri;
+
+    private final JwtAuthConverter jwtAuthConverter;
+    private final GoogleJwtValidators validateurs;
+    private final AuthenticationEntryPoint entreeNonAuthentifiee;
+    private final AccessDeniedHandler accesRefuse;
+
+    public SecurityConfig(JwtAuthConverter jwtAuthConverter,
+                          GoogleJwtValidators validateurs,
+                          AuthenticationEntryPoint entreeNonAuthentifiee,
+                          AccessDeniedHandler accesRefuse) {
         this.jwtAuthConverter = jwtAuthConverter;
+        this.validateurs = validateurs;
+        this.entreeNonAuthentifiee = entreeNonAuthentifiee;
+        this.accesRefuse = accesRefuse;
+    }
+
+    /** Decodeur : signature JWKS Google + validateurs iss/exp/aud centralises. */
+    @Bean
+    public JwtDecoder jwtDecoder() {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
+        decoder.setJwtValidator(validateurs.validateurs());
+        return decoder;
     }
 
     @Bean
@@ -64,7 +92,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/public/**").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(
-                jwt -> jwt.jwtAuthenticationConverter(jwtAuthConverter)));
+                jwt -> jwt.jwtAuthenticationConverter(jwtAuthConverter)))
+            .exceptionHandling(erreurs -> erreurs
+                .authenticationEntryPoint(entreeNonAuthentifiee)
+                .accessDeniedHandler(accesRefuse));
 
         return http.build();
     }
@@ -78,7 +109,8 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(DEV_ORIGINS);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowedHeaders(List.of(
+                "Authorization", "Content-Type", "Accept", "X-Requested-With"));
         configuration.setExposedHeaders(List.of("Authorization", "WWW-Authenticate"));
         configuration.setAllowCredentials(true);
 

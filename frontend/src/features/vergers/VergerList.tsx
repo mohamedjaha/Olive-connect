@@ -79,22 +79,26 @@ export function VergerList({
               ({totalElements})
             </span>
           </CardTitle>
-          <div className="flex items-center gap-4 flex-wrap justify-center">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 sm:flex-wrap w-full sm:w-auto">
             <Select
               options={STATUT_FILTER_OPTIONS}
               value={liste.filtres.statut}
               onChange={(e) => liste.definirFiltre('statut', e.target.value)}
-              className="w-52 h-10"
+              className="w-full sm:w-52"
               placeholder="Statut"
             />
             <Select
               options={MATURITE_FILTER_OPTIONS}
               value={liste.filtres.maturite}
               onChange={(e) => liste.definirFiltre('maturite', e.target.value)}
-              className="w-52 h-10"
+              className="w-full sm:w-52"
               placeholder=""
             />
-            <Button onClick={onCreate} className="whitespace-nowrap flex-shrink-0 h-10 px-4 flex items-center justify-center gap-2">
+            <Button
+              onClick={onCreate}
+              className="w-full sm:w-auto whitespace-nowrap flex-shrink-0 px-4 flex items-center justify-center gap-2"
+              style={{ minHeight: '52px' }}
+            >
               <Plus className="w-4 h-4" aria-hidden="true" /> Nouveau
             </Button>
           </div>

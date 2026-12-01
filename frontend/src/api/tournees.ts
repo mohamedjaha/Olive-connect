@@ -1,78 +1,68 @@
 import { clientHttp } from './client';
+import { paginerLocalement } from './pagination';
 import type {
-  Affectation,
-  AffectationCreate,
+  AvancementRequest,
   ChefEquipe,
   PaginatedResponse,
   Pressoir,
-  Ressource,
-  RessourceCreate,
-  RessourceUpdate,
   Tournee,
   TourneeCreate,
-  TourneeUpdate,
 } from '@/types/tournee';
-import type { VergerReferentiel } from '@/types/verger';
+import type { Ressource } from '@/types/ressource';
+import type { VergerReferentiel as VergerRef } from '@/types/verger';
 
+/**
+ * Endpoints M6 F3 (Tournées).
+ *
+ * `GET /api/tournees` renvoie une liste simple (pas de `Page<T>` côté
+ * backend) : la pagination est appliquée côté client.
+ */
 export const tourneesApi = {
   list: (params?: {
     page?: number;
     size?: number;
     statut?: string;
     chefEquipeId?: string;
-    pressoirId?: string;
-    dateDebut?: string;
-    dateFin?: string;
-  }) => clientHttp.get<PaginatedResponse<Tournee>>('/tournees', params),
+  }) =>
+    clientHttp.get<Tournee[]>('/tournees', {
+      statut: params?.statut ?? undefined,
+      chefEquipeId: params?.chefEquipeId ?? undefined,
+    }).then((tournees) => {
+      let filtrees = [...tournees];
+      if (params?.statut) {
+        filtrees = filtrees.filter((t) => t.statut === params.statut);
+      }
+      if (params?.chefEquipeId) {
+        filtrees = filtrees.filter((t) => t.chefEquipeId === params.chefEquipeId);
+      }
+      return paginerLocalement(filtrees, params?.page, params?.size) as PaginatedResponse<Tournee>;
+    }),
 
   get: (id: string) => clientHttp.get<Tournee>(`/tournees/${id}`),
 
+  /** Création d'une tournée (dates, chef d'équipe, étapes vergers, ressources). */
   create: (data: TourneeCreate) => clientHttp.post<Tournee>('/tournees', data),
 
-  update: (id: string, data: TourneeUpdate) =>
-    clientHttp.put<Tournee>(`/tournees/${id}`, data),
+  /** Mise à jour de l'avancement par le chef d'équipe (PUT /{id}/avancement). */
+  mettreAJourAvancement: (id: string, data: AvancementRequest) =>
+    clientHttp.put<Tournee>(`/tournees/${id}/avancement`, data),
 
-  delete: (id: string) => clientHttp.supprimer(`/tournees/${id}`),
-
-  demarrer: (id: string) => clientHttp.post<Tournee>(`/tournees/${id}/demarrer`),
-
-  terminer: (id: string, quantiteReelle?: number) =>
-    clientHttp.post<Tournee>(`/tournees/${id}/terminer`, { quantiteReelle }),
-
-  annuler: (id: string, motif?: string) =>
-    clientHttp.post<Tournee>(`/tournees/${id}/annuler`, { motif }),
-
-  ressources: {
-    list: (params?: { page?: number; size?: number; type?: string; statut?: string }) =>
-      clientHttp.get<PaginatedResponse<Ressource>>('/ressources', params),
-
-    get: (id: string) => clientHttp.get<Ressource>(`/ressources/${id}`),
-
-    create: (data: RessourceCreate) => clientHttp.post<Ressource>('/ressources', data),
-
-    update: (id: string, data: RessourceUpdate) =>
-      clientHttp.put<Ressource>(`/ressources/${id}`, data),
-
-    delete: (id: string) => clientHttp.supprimer(`/ressources/${id}`),
-
-    disponibilites: (dateDebut: string, dateFin: string, type?: string) =>
-      clientHttp.get<Ressource[]>('/ressources/disponibilites', { dateDebut, dateFin, type }),
-  },
-
-  affectations: {
-    list: (params?: { tourneeId?: string; ressourceId?: string }) =>
-      clientHttp.get<Affectation[]>('/affectations', params),
-
-    create: (data: AffectationCreate) =>
-      clientHttp.post<Affectation>('/affectations', data),
-
-    delete: (id: string) => clientHttp.supprimer(`/affectations/${id}`),
-  },
-
+  /** Référentiel des chefs d'équipe. */
   chefsEquipe: () => clientHttp.get<ChefEquipe[]>('/chefs-equipe'),
 
+  /** Référentiel des pressoirs. */
   pressoirs: () => clientHttp.get<Pressoir[]>('/pressoirs'),
 
+  /** Référentiel des ressources (pour la réservation). */
+  ressources: {
+    list: (params?: { type?: string; statut?: string }) =>
+      clientHttp.get<Ressource[]>('/ressources', {
+        type: params?.type ?? undefined,
+        etat: params?.statut ?? undefined,
+      }),
+  },
+
+  /** Vergers disponibles sur une période (pour la planification). */
   vergersDisponibles: (dateDebut: string, dateFin: string) =>
-    clientHttp.get<VergerReferentiel[]>('/vergers/disponibles', { dateDebut, dateFin }),
+    clientHttp.get<VergerRef[]>('/vergers/disponibles', { dateDebut, dateFin }),
 };

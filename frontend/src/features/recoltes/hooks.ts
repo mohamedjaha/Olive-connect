@@ -1,20 +1,24 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { recoltesApi } from '@/api/recoltes';
+import { useApiPrete } from '@/auth/SessionContext';
 import type { RecolteCreate, RecolteUpdate, RecoltePlanification } from '@/types/recolte';
 
 export function useRecoltes(params?: { page?: number; size?: number; vergerId?: string; agriculteurId?: string; statut?: string; type?: string }) {
+  const prete = useApiPrete();
   return useQuery({
     queryKey: ['recoltes', params],
     queryFn: () => recoltesApi.list(params),
+    enabled: prete,
     placeholderData: (prev) => prev,
   });
 }
 
 export function useRecolte(id: string) {
+  const prete = useApiPrete();
   return useQuery({
     queryKey: ['recoltes', id],
     queryFn: () => recoltesApi.get(id),
-    enabled: !!id,
+    enabled: prete && !!id,
   });
 }
 

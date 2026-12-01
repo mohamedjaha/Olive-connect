@@ -5,6 +5,7 @@ import com.oliveconnect.service.PressoirService;
 import org.bson.types.ObjectId;
 import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
@@ -16,34 +17,41 @@ public class PressoirController {
     public PressoirController(PressoirService service) { this.service = service; }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE_COLLECTE', 'RESPONSABLE_PRESSOIR')")
     public List<PressoirResponse> lister() { return service.lister().stream().map(this::reponse).toList(); }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE_COLLECTE', 'RESPONSABLE_PRESSOIR')")
     public PressoirResponse consulter(@PathVariable("id") String id) { return reponse(service.consulter(objectId(id))); }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     public PressoirResponse creer(@RequestBody PressoirRequest r) {
         return reponse(service.creer(r.nom(), point(r.localisation()), r.capaciteTotaleKg(), ids(r.responsablesIds())));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public PressoirResponse modifier(@PathVariable("id") String id, @RequestBody PressoirRequest r) {
         return reponse(service.modifier(objectId(id), r.nom(), point(r.localisation()), r.capaciteTotaleKg(), ids(r.responsablesIds())));
     }
 
     @PatchMapping("/{id}/capacite")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE_PRESSOIR')")
     public PressoirResponse modifierCapacite(@PathVariable("id") String id, @RequestBody CapaciteRequest r) {
         return reponse(service.modifierCapacite(objectId(id), r.capaciteTotaleKg()));
     }
 
     @GetMapping("/{id}/capacite")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE_COLLECTE', 'RESPONSABLE_PRESSOIR')")
     public CapaciteResponse capacite(@PathVariable("id") String id) {
         PressoirResponse p = reponse(service.consulter(objectId(id)));
         return new CapaciteResponse(p.id(), p.capaciteTotaleKg(), p.capaciteDisponibleKg());
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void supprimer(@PathVariable("id") String id) { service.supprimer(objectId(id)); }
 

@@ -3,6 +3,8 @@ import { vergersHandlers } from './vergers';
 import { recoltesHandlers } from './recoltes';
 import { alertesHandlers } from './alertes';
 import { tourneesHandlers } from './tournees';
+import { ressourcesHandlers } from './ressources';
+import { notificationsHandlers } from './notifications';
 import { utilisateursHandlers } from './utilisateurs';
 
 export const worker = setupWorker(
@@ -11,4 +13,6 @@ export const worker = setupWorker(
   ...recoltesHandlers,
   ...alertesHandlers,
   ...tourneesHandlers,
+  ...ressourcesHandlers,
+  ...notificationsHandlers,
 );

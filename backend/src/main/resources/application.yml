@@ -44,6 +44,7 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
     operations-sorter: method
+    persist-authorization: true
   packages-to-scan: com.oliveconnect.controller
 
 logging:

@@ -16,6 +16,16 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>;
 
+/** Comptes de démonstration : un clic connecte directement, sans saisie. */
+const COMPTES_DEMO = [
+  { email: 'agri@test.tn', mdp: 'agri', role: 'Agriculteur' },
+  { email: 'collecte@test.tn', mdp: 'collecte', role: 'Resp. collecte' },
+  { email: 'chef@test.tn', mdp: 'chef', role: "Chef d'équipe" },
+  { email: 'logistique@test.tn', mdp: 'log', role: 'Resp. logistique' },
+  { email: 'pressoir@test.tn', mdp: 'press', role: 'Resp. pressoir' },
+  { email: 'admin@test.tn', mdp: 'admin', role: 'Administrateur' },
+];
+
 export function LoginPage() {
   const { login, isLoading, mode, connecterAvecJeton } = useSession();
   const [showPassword, setShowPassword] = useState(false);
@@ -64,6 +74,16 @@ export function LoginPage() {
     }
   };
 
+  /** Connexion immédiate sur un compte de démonstration. */
+  const connexionRapide = async (email: string, motDePasse: string) => {
+    setError(null);
+    try {
+      await login({ email, password: motDePasse });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Connexion impossible');
+    }
+  };
+
   return (
     <div className="min-h-screen" style={{ background: 'var(--color-paper)' }}>
       <div className="flex flex-col lg:flex-row min-h-screen">
@@ -74,12 +94,12 @@ export function LoginPage() {
             <svg className="absolute inset-0 w-full h-full opacity-40" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true">
               <defs>
                 <pattern id="contour" patternUnits="userSpaceOnUse" width="60" height="60">
-                  <path d="M30 0 Q45 15 60 30 Q45 45 30 60 Q15 45 0 30 Q15 15 30 0" fill="none" stroke="currentColor" stroke-width="0.5" opacity="0.4"/>
+                  <path d="M30 0 Q45 15 60 30 Q45 45 30 60 Q15 45 0 30 Q15 15 30 0" fill="none" stroke="currentColor" strokeWidth="0.5" opacity="0.4"/>
                 </pattern>
               </defs>
               <rect width="1200" height="800" fill="url(#contour)" style={{ stroke: 'var(--color-contour)' }} />
               {/* Haies */}
-              <g stroke="var(--color-hedge)" stroke-width="1" stroke-dasharray="4 4" opacity="0.6">
+              <g stroke="var(--color-hedge)" strokeWidth="1" strokeDasharray="4 4" opacity="0.6">
                 <path d="M100 200 Q200 180 300 220 Q400 260 500 240 Q600 220 700 250" fill="none"/>
                 <path d="M150 400 Q250 380 350 420 Q450 460 550 440 Q650 420 750 450" fill="none"/>
                 <path d="M200 600 Q300 580 400 620 Q500 660 600 640 Q700 620 800 650" fill="none"/>
@@ -88,7 +108,7 @@ export function LoginPage() {
               <path d="M0 700 Q300 680 600 720 Q900 760 1200 740 L1200 800 L0 800 Z" fill="var(--color-water)" opacity="0.4"/>
               {/* Limite de l'exploitation */}
               <path d="M100 150 Q300 100 550 140 Q800 180 1000 150 Q1050 300 1020 500 Q980 650 900 700 Q700 750 400 720 Q200 700 150 550 Q100 400 100 150 Z"
-                    fill="none" stroke="var(--color-accent)" stroke-width="3" stroke-dasharray="8 4"/>
+                    fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeDasharray="8 4"/>
               {/* Repères */}
               <g fill="var(--color-accent)">
                 <circle cx="200" cy="300" r="6"/>
@@ -236,15 +256,22 @@ export function LoginPage() {
 
                   <div className="pt-4 border-t" style={{ borderColor: 'var(--color-rule)' }}>
                     <p className="text-xs font-medium mb-3" style={{ color: 'var(--color-muted)' }}>
-                      Comptes de démonstration
+                      Comptes de démonstration — cliquez pour vous connecter
                     </p>
-                    <div className="grid grid-cols-2 gap-2" style={{ fontFamily: 'var(--font-outlier)', fontSize: 'var(--text-xs)' }}>
-                      <span className="chip" style={{ cursor: 'default' }}>agri@test.tn / agri</span>
-                      <span className="chip" style={{ cursor: 'default' }}>collecte@test.tn / collecte</span>
-                      <span className="chip" style={{ cursor: 'default' }}>chef@test.tn / chef</span>
-                      <span className="chip" style={{ cursor: 'default' }}>logistique@test.tn / log</span>
-                      <span className="chip" style={{ cursor: 'default' }}>pressoir@test.tn / press</span>
-                      <span className="chip" style={{ cursor: 'default' }}>admin@test.tn / admin</span>
+                    <div className="grid grid-cols-2 gap-2" style={{ fontSize: 'var(--text-xs)' }}>
+                      {COMPTES_DEMO.map((compte) => (
+                        <button
+                          key={compte.email}
+                          type="button"
+                          onClick={() => connexionRapide(compte.email, compte.mdp)}
+                          disabled={isLoading}
+                          className="chip text-left"
+                          title={`${compte.email} / ${compte.mdp}`}
+                          style={{ cursor: 'pointer', opacity: isLoading ? 0.6 : 1 }}
+                        >
+                          {compte.role}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </>

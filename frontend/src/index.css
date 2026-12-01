@@ -46,6 +46,12 @@
 .field input, .field select, .field textarea { width: 100%; min-height: 52px; padding: var(--space-lg) var(--space-md) var(--space-sm); border: var(--rule-hair) solid var(--color-muted); border-radius: var(--radius-pill); background: white; color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); transition: border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out); }
 .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--color-focus); box-shadow: 0 0 0 3px var(--color-accent-soft); }
 .field input:not(:placeholder-shown) + label, .field input:focus + label, .field select:not([value=""]) + label, .field select:focus + label, .field textarea:not(:placeholder-shown) + label, .field textarea:focus + label { transform: translateY(-1.75rem) scale(0.85); font-size: var(--text-xs); color: var(--color-ink-2); }
+/* Champs date / heure natifs : l'état « vide » n'est pas détectable, l'étiquette
+   resterait posée sur la valeur. On lui réserve sa place au-dessus du champ
+   (uniquement quand il y a une étiquette). */
+.field:has(> input[type="date"]):has(> label), .field:has(> input[type="datetime-local"]):has(> label), .field:has(> input[type="time"]):has(> label), .field:has(> select):has(> label) { padding-top: 1.15rem; }
+.field:has(> input[type="date"]) > label, .field:has(> input[type="datetime-local"]) > label, .field:has(> input[type="time"]) > label, .field:has(> select) > label { top: 0; transform: none; font-size: var(--text-xs); color: var(--color-ink-2); }
+.field:has(> select) > label { background: var(--color-paper-2); padding-inline: var(--space-3xs); border-radius: var(--radius-pill); }
 .field .num { font-family: var(--font-outlier); font-variant-numeric: tabular-nums; }
 
 .entry { border-radius: var(--radius-entry); background: var(--color-paper-2); box-shadow: 0 0 0 1px var(--color-ink), var(--shadow-lift); overflow: hidden; }

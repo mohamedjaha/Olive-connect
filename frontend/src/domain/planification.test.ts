@@ -6,7 +6,7 @@ import {
   ressourcesAffectables,
   vergersDisponibles,
 } from '@/domain/planification';
-import type { Affectation, Ressource, Verger, Tournee } from '@/types/tournee';
+import type { Affectation, Ressource, Tournee } from '@/types/tournee';
 import type { Verger as VergerType } from '@/types/verger';
 
 describe('domain/planification', () => {
@@ -79,12 +79,12 @@ describe('domain/planification', () => {
   describe('ressourceDisponible', () => {
     const ressource: Ressource = {
       id: 'r1',
-      type: 'TRACTEUR',
       nom: 'Tracteur 1',
-      capacite: 1,
-      statut: 'DISPONIBLE',
-      dateCreation: '2025-10-01T00:00:00Z',
-      dateMaj: '2025-11-01T00:00:00Z',
+      categorie: 'TRACTEUR',
+      etat: 'DISPONIBLE',
+      disponible: true,
+      version: 1,
+      indisponibilites: [],
     };
 
     const affectationActive: Affectation = {
@@ -102,20 +102,20 @@ describe('domain/planification', () => {
       statut: 'TERMINEE',
     };
 
-    it('retourne false si statut MAINTENANCE', () => {
+    it('retourne false si etat EN_PANNE', () => {
       expect(
         ressourceDisponible(
-          { ...ressource, statut: 'MAINTENANCE' },
+          { ...ressource, etat: 'EN_PANNE' },
           [],
           { dateDebut: '2025-11-20T08:00:00Z', dateFin: '2025-11-20T16:00:00Z' },
         ),
       ).toBe(false);
     });
 
-    it('retourne false si statut INDISPONIBLE', () => {
+    it('retourne false si etat INDISPONIBLE', () => {
       expect(
         ressourceDisponible(
-          { ...ressource, statut: 'INDISPONIBLE' },
+          { ...ressource, etat: 'INDISPONIBLE' },
           [],
           { dateDebut: '2025-11-20T08:00:00Z', dateFin: '2025-11-20T16:00:00Z' },
         ),
@@ -182,9 +182,9 @@ describe('domain/planification', () => {
 
   describe('ressourcesAffectables', () => {
     const ressources: Ressource[] = [
-      { id: 'r1', type: 'TRACTEUR', nom: 'T1', capacite: 1, statut: 'DISPONIBLE', dateCreation: '', dateMaj: '' },
-      { id: 'r2', type: 'BENNE', nom: 'B1', capacite: 5000, statut: 'DISPONIBLE', dateCreation: '', dateMaj: '' },
-      { id: 'r3', type: 'OUVRIER', nom: 'O1', capacite: 1, statut: 'MAINTENANCE', dateCreation: '', dateMaj: '' },
+      { id: 'r1', nom: 'T1', categorie: 'TRACTEUR', etat: 'DISPONIBLE', disponible: true, version: 1, indisponibilites: [] },
+      { id: 'r2', nom: 'B1', categorie: 'BENNE', etat: 'DISPONIBLE', disponible: true, version: 1, indisponibilites: [] },
+      { id: 'r3', nom: 'O1', categorie: 'OUVRIER', etat: 'EN_PANNE', disponible: false, version: 1, indisponibilites: [] },
     ];
 
     const affectations: Affectation[] = [
@@ -207,7 +207,7 @@ describe('domain/planification', () => {
       expect(libres.map((r) => r.id).sort()).toEqual(['r1', 'r2']);
     });
 
-    it('exclut les ressources en MAINTENANCE', () => {
+    it('exclut les ressources en EN_PANNE', () => {
       const libres = ressourcesAffectables(
         ressources,
         [],
@@ -261,13 +261,8 @@ describe('domain/planification', () => {
         dateDebut: '2025-11-20T08:00:00Z',
         dateFin: '2025-11-20T16:00:00Z',
         chefEquipeId: 'ce1',
-        vergerIds: ['v1'],
-        ressourceIds: [],
-        pressoirId: 'p1',
         statut: 'PLANIFIEE',
-        avancement: 0,
-        dateCreation: '',
-        dateMaj: '',
+        etapes: [{ vergerId: 'v1', ordre: 1 }],
       },
     ];
 
