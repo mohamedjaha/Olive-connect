@@ -94,7 +94,7 @@ export function RessourceForm({ ressource, onSubmit, isLoading }: Props) {
           return (
             <div
               key={field.id}
-              className="flex items-center gap-2 border-b border-solid pb-2"
+              className="flex flex-wrap items-end gap-2 border-b border-solid pb-2"
               style={{ borderColor: 'var(--color-rule)' }}
             >
               <Input
@@ -103,6 +103,7 @@ export function RessourceForm({ ressource, onSubmit, isLoading }: Props) {
                 placeholder="2026-12-03T08:00"
                 error={erreurDebut}
                 {...form.register(`indisponibilites.${index}.debut`)}
+                className="flex-1 min-w-[10rem]"
               />
               <Input
                 label={`Fin #${index + 1}`}
@@ -110,6 +111,7 @@ export function RessourceForm({ ressource, onSubmit, isLoading }: Props) {
                 placeholder="2026-12-03T12:00"
                 error={erreurFin}
                 {...form.register(`indisponibilites.${index}.fin`)}
+                className="flex-1 min-w-[10rem]"
               />
               <Button
                 type="button"

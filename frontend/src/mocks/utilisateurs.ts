@@ -29,10 +29,6 @@ export function reinitialiserProfilMock(): void {
  * - l'inscription n'accepte ni email ni rôle, et crée un `VISITEUR`.
  */
 export const utilisateursHandlers = [
-  // Route frontend non-API : éviter l'avertissement MSW quand le navigateur
-  // tente de précharger /login (favicon, préchargement, etc.).
-  http.get('/login', () => new HttpResponse(null, { status: 204 })),
-
   http.get('/api/users/me', () => {
     const profil = lireProfil();
     if (!profil) {

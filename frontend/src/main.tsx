@@ -52,7 +52,7 @@ function demarrer(): void {
  */
 if (mocksActifs) {
   import('./mocks/browser')
-    .then(({ worker }) => worker.start())
+    .then(({ worker }) => worker.start({ onUnhandledFrame: 'bypass' }))
     .catch(() => undefined)
     .then(demarrer);
 } else {

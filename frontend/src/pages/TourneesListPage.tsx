@@ -190,7 +190,7 @@ export function TourneesListPage() {
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
         title="Nouvelle tournée"
-        size="xl"
+        size="full"
       >
         <TourneeForm
           onSubmit={handleCreate}

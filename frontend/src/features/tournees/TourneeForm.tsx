@@ -125,7 +125,7 @@ export function TourneeForm({ onSubmit, isLoading }: Props) {
           return (
             <div
               key={etape.id}
-              className="flex flex-col sm:flex-row gap-3 border-b border-solid pb-3"
+              className="grid grid-cols-1 sm:grid-cols-12 items-end gap-3 border-b border-solid pb-3"
               style={{ borderColor: 'var(--color-rule)' }}
             >
               <Select
@@ -133,7 +133,7 @@ export function TourneeForm({ onSubmit, isLoading }: Props) {
                 options={vergerOptions}
                 error={erreurVerger}
                 {...form.register(`vergers.${index}.vergerId`)}
-                className="flex-1"
+                className="sm:col-span-5"
               />
               <Input
                 label="Ordre"
@@ -144,7 +144,7 @@ export function TourneeForm({ onSubmit, isLoading }: Props) {
                   form.formState.errors.vergers?.[index]?.ordre?.message
                 }
                 {...form.register(`vergers.${index}.ordre`)}
-                className="w-24"
+                className="sm:col-span-2"
               />
               <Input
                 label="Demande (optionnel)"
@@ -153,6 +153,7 @@ export function TourneeForm({ onSubmit, isLoading }: Props) {
                   form.formState.errors.vergers?.[index]?.demandeId?.message
                 }
                 {...form.register(`vergers.${index}.demandeId`)}
+                className="sm:col-span-4"
               />
               <Button
                 type="button"
@@ -161,6 +162,7 @@ export function TourneeForm({ onSubmit, isLoading }: Props) {
                 onClick={() => supprimerEtape(index)}
                 disabled={etapes.length === 1}
                 aria-label="Supprimer cette étape"
+                className="justify-self-start sm:justify-self-end sm:col-span-1"
               >
                 <Trash2 className="w-4 h-4" aria-hidden="true" />
               </Button>
@@ -174,6 +176,7 @@ export function TourneeForm({ onSubmit, isLoading }: Props) {
             variant="outline"
             size="sm"
             onClick={ajouterEtape}
+            className="w-full sm:w-auto whitespace-nowrap"
           >
             <Plus className="w-3 h-3 mr-1" aria-hidden="true" /> Ajouter une étape
           </Button>
@@ -195,7 +198,7 @@ export function TourneeForm({ onSubmit, isLoading }: Props) {
           return (
             <div
               key={reservation.id}
-              className="flex flex-col sm:flex-row gap-3 border-b border-solid pb-3"
+              className="grid grid-cols-1 sm:grid-cols-12 items-end gap-3 border-b border-solid pb-3"
               style={{ borderColor: 'var(--color-rule)' }}
             >
               <Select
@@ -205,7 +208,7 @@ export function TourneeForm({ onSubmit, isLoading }: Props) {
                   form.formState.errors.ressources?.[index]?.ressourceId?.message
                 }
                 {...form.register(`ressources.${index}.ressourceId`)}
-                className="flex-1"
+                className="sm:col-span-4"
               />
               <Input
                 label="Début"
@@ -214,6 +217,7 @@ export function TourneeForm({ onSubmit, isLoading }: Props) {
                   form.formState.errors.ressources?.[index]?.debut?.message
                 }
                 {...form.register(`ressources.${index}.debut`)}
+                className="sm:col-span-3"
               />
               <Input
                 label="Fin"
@@ -222,6 +226,7 @@ export function TourneeForm({ onSubmit, isLoading }: Props) {
                   form.formState.errors.ressources?.[index]?.fin?.message
                 }
                 {...form.register(`ressources.${index}.fin`)}
+                className="sm:col-span-3"
               />
               <Button
                 type="button"
@@ -229,6 +234,7 @@ export function TourneeForm({ onSubmit, isLoading }: Props) {
                 size="sm"
                 onClick={() => supprimerReservation(index)}
                 aria-label="Supprimer cette réservation"
+                className="justify-self-start sm:justify-self-end sm:col-span-2"
               >
                 <Trash2 className="w-4 h-4" aria-hidden="true" />
               </Button>
@@ -242,6 +248,7 @@ export function TourneeForm({ onSubmit, isLoading }: Props) {
             variant="outline"
             size="sm"
             onClick={ajouterReservation}
+            className="w-full sm:w-auto whitespace-nowrap"
           >
             <Plus className="w-3 h-3 mr-1" aria-hidden="true" /> Ajouter une réservation
           </Button>

@@ -92,9 +92,9 @@ export const vergersHandlers = [
     return HttpResponse.json(libres.map(({ id, nom }) => ({ id, nom })));
   }),
 
-  // Route sans préfixe /api (évite l'erreur MSW si le navigateur tente
-  // un préchargement sur /vergers). Le frontend utilise /api/vergers.
-  http.get('/vergers', () => HttpResponse.json<VergerBrut[]>([])),
+  // Pas de handler sur `/vergers` (sans préfixe) : ce chemin est une route de
+  // l'application. L'intercepter renvoyait du JSON à la place de la page lors
+  // d'un rechargement (F5) sur /vergers. Le frontend appelle `/api/vergers`.
 
   http.get('/api/vergers', ({ request }) => {
     const url = new URL(request.url);
