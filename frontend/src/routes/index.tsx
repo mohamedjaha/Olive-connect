@@ -31,6 +31,9 @@ const RecoltesListPage = lazy(() =>
 const AlertesListPage = lazy(() =>
   import('@/pages/AlertesListPage').then((m) => ({ default: m.AlertesListPage })),
 );
+const RessourcesListPage = lazy(() =>
+  import('@/pages/RessourcesListPage').then((m) => ({ default: m.RessourcesListPage })),
+);
 
 function PageLoader() {
   return (
@@ -169,7 +172,7 @@ export const router = createBrowserRouter([
         path: 'ressources',
         element: (
           <ProtectedRoute allowedRoles={['RESPONSABLE_LOGISTIQUE']}>
-            <PageEnPreparation titre="Ressources" />
+            <LazyPageWrapper Component={RessourcesListPage} />
           </ProtectedRoute>
         ),
       },

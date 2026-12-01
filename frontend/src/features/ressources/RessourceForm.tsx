@@ -1,0 +1,149 @@
+import { useForm, useFieldArray } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Plus, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { Select } from '@/components/ui/Select';
+import { Input } from '@/components/ui/Input';
+import { ressourceSchema, type RessourceForm as Valeurs } from './schemas';
+import type { Ressource, RessourceCreate } from '@/types/ressource';
+
+interface Props {
+  /** Quand fourni, le formulaire est en mode modification. */
+  ressource?: Ressource;
+  onSubmit: (data: RessourceCreate) => Promise<void>;
+  isLoading: boolean;
+}
+
+const CATEGORIE_OPTIONS = [
+  { value: 'OUVRIER', label: 'Ouvrier' },
+  { value: 'TRACTEUR', label: 'Tracteur' },
+  { value: 'BENNE', label: 'Benne' },
+  { value: 'MATERIEL', label: 'Matériel' },
+];
+
+const ETAT_OPTIONS = [
+  { value: 'DISPONIBLE', label: 'Disponible' },
+  { value: 'INDISPONIBLE', label: 'Indisponible' },
+  { value: 'EN_PANNE', label: 'En panne' },
+];
+
+export function RessourceForm({ ressource, onSubmit, isLoading }: Props) {
+  const form = useForm<Valeurs>({
+    resolver: zodResolver(ressourceSchema),
+    defaultValues: {
+      nom: ressource?.nom ?? '',
+      categorie: ressource?.categorie ?? 'OUVRIER',
+      etat: ressource?.etat ?? 'DISPONIBLE',
+      indisponibilites: (ressource?.indisponibilites ?? []).map((c) => ({
+        debut: c.debut,
+        fin: c.fin,
+      })),
+    },
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: 'indisponibilites',
+  });
+
+  const soumettre = (valeurs: Valeurs) => {
+    const donnees: RessourceCreate = {
+      nom: valeurs.nom,
+      categorie: valeurs.categorie,
+      etat: valeurs.etat,
+      indisponibilites: (valeurs.indisponibilites ?? []).map((c) => ({
+        debut: c.debut,
+        fin: c.fin,
+      })),
+    };
+    return onSubmit(donnees);
+  };
+
+  return (
+    <form onSubmit={form.handleSubmit(soumettre)} className="space-y-4">
+      <Input
+        label="Nom *"
+        error={form.formState.errors.nom?.message}
+        {...form.register('nom')}
+      />
+
+      <Select
+        label="Catégorie *"
+        options={CATEGORIE_OPTIONS}
+        error={form.formState.errors.categorie?.message}
+        {...form.register('categorie')}
+      />
+
+      <Select
+        label="État *"
+        options={ETAT_OPTIONS}
+        error={form.formState.errors.etat?.message}
+        {...form.register('etat')}
+      />
+
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+          Indisponibilités
+        </legend>
+
+        {fields.map((field, index) => {
+          const erreurDebut =
+            form.formState.errors.indisponibilites?.[index]?.debut?.message;
+          const erreurFin =
+            form.formState.errors.indisponibilites?.[index]?.fin?.message;
+          return (
+            <div
+              key={field.id}
+              className="flex items-center gap-2 border-b border-solid pb-2"
+              style={{ borderColor: 'var(--color-rule)' }}
+            >
+              <Input
+                label={`Début #${index + 1}`}
+                type="text"
+                placeholder="2026-12-03T08:00"
+                error={erreurDebut}
+                {...form.register(`indisponibilites.${index}.debut`)}
+              />
+              <Input
+                label={`Fin #${index + 1}`}
+                type="text"
+                placeholder="2026-12-03T12:00"
+                error={erreurFin}
+                {...form.register(`indisponibilites.${index}.fin`)}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => remove(index)}
+                aria-label="Supprimer ce créneau"
+              >
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </Button>
+            </div>
+          );
+        })}
+
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => append({ debut: '', fin: '' })}
+          >
+            <Plus className="w-3 h-3 mr-1" aria-hidden="true" /> Ajouter un créneau
+          </Button>
+        </div>
+      </fieldset>
+
+      <div className="flex justify-end gap-2 pt-4">
+        <Button type="button" variant="ghost" onClick={() => form.reset()}>
+          Annuler
+        </Button>
+        <Button type="submit" loading={isLoading}>
+          {ressource ? 'Modifier' : 'Ajouter'}
+        </Button>
+      </div>
+    </form>
+  );
+}
