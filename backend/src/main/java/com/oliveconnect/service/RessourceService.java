@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 /**
@@ -113,16 +114,36 @@ public class RessourceService {
         ressources.delete(ressource);
     }
 
-    /** Etat OPERATIONNELLE et aucune affectation active couvrant l'instant present. */
+    /** Disponibilite a l'instant present, a la precision BSON (milliseconde). */
     public boolean estDisponibleMaintenant(Ressource ressource) {
+        Instant maintenant = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        return disponibleSur(ressource, maintenant, maintenant.plusMillis(1));
+    }
+
+    /** Disponibilite sur un intervalle semi-ouvert [debut, fin). */
+    public boolean estDisponible(ObjectId id, Instant debut, Instant fin) {
+        exigerLecteur();
+        verifierPeriode(debut, fin);
+        return disponibleSur(charger(id), debut, fin);
+    }
+
+    private boolean disponibleSur(Ressource ressource, Instant debut, Instant fin) {
         if (ressource.getEtat() != EtatRessource.OPERATIONNELLE) {
             return false;
         }
-        Instant maintenant = Instant.now();
-        List<StatutAffectation> actifs = List.of(StatutAffectation.RESERVEE, StatutAffectation.EN_COURS);
-        return affectations.findByRessourceIdAndStatutIn(ressource.getId(), actifs).stream()
-                .noneMatch(a -> a.getDebut() != null && a.getFin() != null
-                        && !maintenant.isBefore(a.getDebut()) && maintenant.isBefore(a.getFin()));
+        if (ressource.getIndisponibilites() != null) {
+            for (Creneau c : ressource.getIndisponibilites()) {
+                // Une ancienne indisponibilite malformee ne doit pas annoncer une ressource libre.
+                if (c == null || c.getDebut() == null || c.getFin() == null
+                        || !c.getDebut().isBefore(c.getFin())) {
+                    return false;
+                }
+                if (c.getDebut().isBefore(fin) && debut.isBefore(c.getFin())) {
+                    return false;
+                }
+            }
+        }
+        return !affectations.existeChevauchement(ressource.getId(), debut, fin);
     }
 
     private Ressource charger(ObjectId ressourceId) {
@@ -138,23 +159,43 @@ public class RessourceService {
         if (dto == null) {
             return List.of();
         }
-        return dto.stream().map(c -> Creneau.builder()
-                .debut(instant(c.getDebut(), "debut"))
-                .fin(instant(c.getFin(), "fin"))
-                .build()).toList();
+        return dto.stream().map(c -> {
+            if (c == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Creneau invalide");
+            }
+            Instant debut = instant(c.getDebut(), "debut");
+            Instant fin = instant(c.getFin(), "fin");
+            verifierPeriode(debut, fin);
+            return Creneau.builder().debut(debut).fin(fin).build();
+        }).toList();
     }
 
-    /** Parse une date ISO-8601 UTC et garantit debut < fin (controle fait par l'appelant). */
+    private static void verifierPeriode(Instant debut, Instant fin) {
+        if (debut == null || fin == null || !debut.isBefore(fin)
+                || !debut.equals(debut.truncatedTo(ChronoUnit.MILLIS))
+                || !fin.equals(fin.truncatedTo(ChronoUnit.MILLIS))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Debut et fin valides, debut < fin, precision milliseconde maximale");
+        }
+    }
+
+    /** Parse une date ISO-8601, a la precision BSON. */
     static Instant instant(String valeur, String champ) {
         if (valeur == null || valeur.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, champ + " obligatoire");
         }
+        Instant date;
         try {
-            return Instant.parse(valeur);
+            date = Instant.parse(valeur);
         } catch (RuntimeException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    champ + " invalide (format ISO-8601 UTC attendu)");
+                    champ + " invalide (format ISO-8601 attendu)");
         }
+        if (!date.equals(date.truncatedTo(ChronoUnit.MILLIS))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    champ + " : precision milliseconde maximale");
+        }
+        return date;
     }
 
     private void exigerGestionnaire() {

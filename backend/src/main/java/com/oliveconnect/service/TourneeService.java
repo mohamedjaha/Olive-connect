@@ -323,10 +323,7 @@ public class TourneeService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Creneau chevauchant une indisponibilite de la ressource");
         }
-        List<StatutAffectation> actifs = List.of(StatutAffectation.RESERVEE, StatutAffectation.EN_COURS);
-        boolean conflit = affectations.findByRessourceIdAndStatutIn(ressource.getId(), actifs).stream()
-                .anyMatch(a -> a.getDebut() != null && a.getFin() != null
-                        && debut.isBefore(a.getFin()) && a.getDebut().isBefore(fin));
+        boolean conflit = affectations.existeChevauchement(ressource.getId(), debut, fin);
         if (conflit) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Creneau deja reserve pour cette ressource");
