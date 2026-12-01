@@ -34,6 +34,9 @@ const AlertesListPage = lazy(() =>
 const RessourcesListPage = lazy(() =>
   import('@/pages/RessourcesListPage').then((m) => ({ default: m.RessourcesListPage })),
 );
+const TourneesListPage = lazy(() =>
+  import('@/pages/TourneesListPage').then((m) => ({ default: m.TourneesListPage })),
+);
 
 function PageLoader() {
   return (
@@ -156,7 +159,7 @@ export const router = createBrowserRouter([
         path: 'tournees',
         element: (
           <ProtectedRoute allowedRoles={['RESPONSABLE_COLLECTE', 'CHEF_EQUIPE']}>
-            <PageEnPreparation titre="Tournées" />
+            <LazyPageWrapper Component={TourneesListPage} />
           </ProtectedRoute>
         ),
       },

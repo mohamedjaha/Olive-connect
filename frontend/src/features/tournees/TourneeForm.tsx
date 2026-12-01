@@ -1,18 +1,12 @@
-import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
-import { LIBELLE_TYPE_RESSOURCE } from '@/domain/libelles';
-import { maintenantLocal } from '@/lib/dates';
-import {
-  useChefsEquipe,
-  usePressoirs,
-  useRessourcesDisponibles,
-  useVergersDisponibles,
-} from './hooks';
+import { Input } from '@/components/ui/Input';
 import { tourneeSchema, type TourneeForm as Valeurs } from './schemas';
+import { useReferentielVergers } from '@/features/vergers/hooks';
+import { useChefsEquipe, useRessourcesDisponibles } from './hooks';
 import type { TourneeCreate } from '@/types/tournee';
 
 interface Props {
@@ -21,190 +15,240 @@ interface Props {
 }
 
 export function TourneeForm({ onSubmit, isLoading }: Props) {
+  const { data: vergers = [] } = useReferentielVergers();
+  const { data: chefs = [] } = useChefsEquipe();
+  const { data: ressources = [] } = useRessourcesDisponibles();
+
   const form = useForm<Valeurs>({
-    resolver: zodResolver(tourneeSchema),
+    resolver: zodResolver(tourneeSchema) as any,
     defaultValues: {
-      dateDebut: maintenantLocal(),
-      dateFin: maintenantLocal(),
+      dateDebut: '',
+      dateFin: '',
       chefEquipeId: '',
-      vergerIds: [],
-      ressourceIds: [],
-      pressoirId: '',
+      vergers: [{ vergerId: '', ordre: 1, demandeId: '' }],
+      ressources: [],
     },
   });
 
-  const dateDebut = form.watch('dateDebut');
-  const dateFin = form.watch('dateFin');
-  const creneauPret = Boolean(dateDebut && dateFin && Date.parse(dateFin) > Date.parse(dateDebut));
+  const { fields: etapes, append: appendEtape, remove: removeEtape } = useFieldArray({
+    control: form.control,
+    name: 'vergers',
+  });
 
-  const { data: chefs = [] } = useChefsEquipe();
-  const { data: pressoirs = [] } = usePressoirs();
-
-  const { data: vergersData } = useVergersDisponibles(
-    creneauPret ? dateDebut : '',
-    creneauPret ? dateFin : '',
-  );
-  const { data: ressourcesData } = useRessourcesDisponibles(
-    creneauPret ? dateDebut : '',
-    creneauPret ? dateFin : '',
-  );
-
-  const vergers = vergersData ?? [];
-  const ressources = ressourcesData ?? [];
-
-  // Une ressource devenue indisponible après un changement de créneau sort de la sélection.
-  useEffect(() => {
-    if (!vergersData) return;
-    const disponibles = new Set(vergersData.map((v) => v.id));
-    const selection = form.getValues('vergerIds');
-    const filtree = selection.filter((id) => disponibles.has(id));
-    if (filtree.length !== selection.length) {
-      form.setValue('vergerIds', filtree, { shouldValidate: true });
-    }
-  }, [vergersData, form]);
-
-  useEffect(() => {
-    if (!ressourcesData) return;
-    const disponibles = new Set(ressourcesData.map((r) => r.id));
-    const selection = form.getValues('ressourceIds');
-    const filtree = selection.filter((id) => disponibles.has(id));
-    if (filtree.length !== selection.length) {
-      form.setValue('ressourceIds', filtree, { shouldValidate: true });
-    }
-  }, [ressourcesData, form]);
-
-  const soumettre = (valeurs: Valeurs) =>
-    onSubmit({
-      ...valeurs,
-      dateDebut: new Date(valeurs.dateDebut).toISOString(),
-      dateFin: new Date(valeurs.dateFin).toISOString(),
+  const { fields: reservations, append: appendReservation, remove: removeReservation } =
+    useFieldArray({
+      control: form.control,
+      name: 'ressources',
     });
+
+  const ajouterEtape = () => {
+    const prochainOrdre = (form.getValues('vergers') as any[]).length + 1;
+    appendEtape({ vergerId: '', ordre: prochainOrdre, demandeId: '' });
+  };
+
+  const supprimerEtape = (index: number) => {
+    removeEtape(index);
+  };
+
+  const ajouterReservation = () => {
+    appendReservation({ ressourceId: '', debut: '', fin: '' });
+  };
+
+  const supprimerReservation = (index: number) => {
+    removeReservation(index);
+  };
+
+  const soumettre = (valeurs: Valeurs) => {
+    const donnees: TourneeCreate = {
+      dateDebut: valeurs.dateDebut,
+      dateFin: valeurs.dateFin,
+      chefEquipeId: valeurs.chefEquipeId,
+      vergers: valeurs.vergers.map((v) => ({
+        vergerId: v.vergerId,
+        ...(v.ordre !== undefined ? { ordre: v.ordre } : {}),
+        ...(v.demandeId ? { demandeId: v.demandeId } : {}),
+      })),
+      ...(valeurs.ressources && valeurs.ressources.length > 0
+        ? {
+            ressources: valeurs.ressources.map((r) => ({
+              ressourceId: r.ressourceId,
+              debut: r.debut,
+              fin: r.fin,
+            })),
+          }
+        : {}),
+    };
+    return onSubmit(donnees);
+  };
+
+  const vergerOptions = vergers.map((v) => ({ value: v.id, label: v.nom }));
+  const chefOptions = chefs.map((c) => ({ value: c.id, label: c.nom }));
+  const ressourceOptions = ressources.map((r) => ({ value: r.id, label: r.nom }));
 
   return (
     <form onSubmit={form.handleSubmit(soumettre)} className="space-y-5">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Input
-          type="datetime-local"
           label="Date de début *"
+          type="datetime-local"
           error={form.formState.errors.dateDebut?.message}
           {...form.register('dateDebut')}
         />
         <Input
-          type="datetime-local"
           label="Date de fin *"
+          type="datetime-local"
           error={form.formState.errors.dateFin?.message}
           {...form.register('dateFin')}
         />
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Select
           label="Chef d'équipe *"
-          options={chefs.map((c) => ({ value: c.id, label: c.nom }))}
-          placeholder="Sélectionner"
+          options={chefOptions}
           error={form.formState.errors.chefEquipeId?.message}
           {...form.register('chefEquipeId')}
         />
-        <Select
-          label="Pressoir *"
-          options={pressoirs.map((p) => ({
-            value: p.id,
-            label: `${p.nom} (${p.capaciteDisponible} kg/jour)`,
-          }))}
-          placeholder="Sélectionner"
-          error={form.formState.errors.pressoirId?.message}
-          {...form.register('pressoirId')}
-        />
       </div>
 
-      <div className="space-y-2">
-        <label className="block text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
-          Vergers concernés *
-        </label>
-        {!creneauPret ? (
-          <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
-            Renseignez un créneau valide pour voir les vergers disponibles.
+      <fieldset className="space-y-3 border border-solid p-4 rounded-lg" style={{ borderColor: 'var(--color-rule)' }}>
+        <legend className="text-sm font-medium px-2" style={{ color: 'var(--color-ink)' }}>
+          Étapes (vergers à collecter)
+        </legend>
+
+        {etapes.length === 0 && (
+          <p className="text-sm text-center" style={{ color: 'var(--color-muted)' }}>
+            Aucune étape. Ajoutez au moins un verger.
           </p>
-        ) : vergers.length === 0 ? (
-          <p className="text-sm" style={{ color: 'var(--color-muted)' }}>Aucun verger libre sur ce créneau.</p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {vergers.map((v) => (
-              <label
-                key={v.id}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border cursor-pointer transition-colors"
-                style={{
-                  borderColor: 'var(--color-rule)',
-                  background: 'var(--color-paper-2)',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  {...form.register('vergerIds')}
-                  value={v.id}
-                  className="w-4 h-4 rounded focus:ring-2"
-                  style={{
-                    color: 'var(--color-accent)',
-                    borderColor: 'var(--color-muted)',
-                  }}
-                />
-                <span className="text-sm" style={{ color: 'var(--color-ink)' }}>{v.nom}</span>
-              </label>
-            ))}
-          </div>
         )}
-        {form.formState.errors.vergerIds && (
-          <p className="text-sm" style={{ color: 'var(--color-error)' }}>{form.formState.errors.vergerIds.message}</p>
-        )}
-      </div>
 
-      <div className="space-y-2">
-        <label className="block text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
-          Ressources à affecter *
-        </label>
-        {!creneauPret ? (
-          <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
-            Renseignez un créneau valide pour voir les ressources disponibles.
+        {etapes.map((etape, index) => {
+          const erreurVerger =
+            form.formState.errors.vergers?.[index]?.vergerId?.message;
+          return (
+            <div
+              key={etape.id}
+              className="flex flex-col sm:flex-row gap-3 border-b border-solid pb-3"
+              style={{ borderColor: 'var(--color-rule)' }}
+            >
+              <Select
+                label={`Verger ${index + 1} *`}
+                options={vergerOptions}
+                error={erreurVerger}
+                {...form.register(`vergers.${index}.vergerId`)}
+                className="flex-1"
+              />
+              <Input
+                label="Ordre"
+                type="number"
+                min="1"
+                placeholder="1"
+                error={
+                  form.formState.errors.vergers?.[index]?.ordre?.message
+                }
+                {...form.register(`vergers.${index}.ordre`)}
+                className="w-24"
+              />
+              <Input
+                label="Demande (optionnel)"
+                placeholder="ID de la demande de récolte"
+                error={
+                  form.formState.errors.vergers?.[index]?.demandeId?.message
+                }
+                {...form.register(`vergers.${index}.demandeId`)}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => supprimerEtape(index)}
+                disabled={etapes.length === 1}
+                aria-label="Supprimer cette étape"
+              >
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </Button>
+            </div>
+          );
+        })}
+
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={ajouterEtape}
+          >
+            <Plus className="w-3 h-3 mr-1" aria-hidden="true" /> Ajouter une étape
+          </Button>
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-3 border border-solid p-4 rounded-lg" style={{ borderColor: 'var(--color-rule)' }}>
+        <legend className="text-sm font-medium px-2" style={{ color: 'var(--color-ink)' }}>
+          Ressources (réservations de créneaux — optionnel)
+        </legend>
+
+        {reservations.length === 0 && (
+          <p className="text-sm text-center" style={{ color: 'var(--color-muted)' }}>
+            Aucune ressource réservée.
           </p>
-        ) : ressources.length === 0 ? (
-          <p className="text-sm" style={{ color: 'var(--color-muted)' }}>Aucune ressource libre sur ce créneau.</p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {ressources.map((r) => (
-              <label
-                key={r.id}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border cursor-pointer transition-colors"
-                style={{
-                  borderColor: 'var(--color-rule)',
-                  background: 'var(--color-paper-2)',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  {...form.register('ressourceIds')}
-                  value={r.id}
-                  className="w-4 h-4 rounded focus:ring-2"
-                  style={{
-                    color: 'var(--color-accent)',
-                    borderColor: 'var(--color-muted)',
-                  }}
-                />
-                <span className="text-sm" style={{ color: 'var(--color-ink)' }}>
-                  {LIBELLE_TYPE_RESSOURCE[r.type]} - {r.nom}
-                </span>
-              </label>
-            ))}
-          </div>
         )}
-        {form.formState.errors.ressourceIds && (
-          <p className="text-sm" style={{ color: 'var(--color-error)' }}>{form.formState.errors.ressourceIds.message}</p>
-        )}
-        <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
-          Seules les ressources libres sur ce créneau sont proposées. L’API revérifie à la création.
-        </p>
-      </div>
 
-      <div className="flex justify-end gap-2 pt-4 border-t" style={{ borderColor: 'var(--color-rule)' }}>
+        {reservations.map((reservation, index) => {
+          return (
+            <div
+              key={reservation.id}
+              className="flex flex-col sm:flex-row gap-3 border-b border-solid pb-3"
+              style={{ borderColor: 'var(--color-rule)' }}
+            >
+              <Select
+                label={`Ressource ${index + 1}`}
+                options={ressourceOptions}
+                error={
+                  form.formState.errors.ressources?.[index]?.ressourceId?.message
+                }
+                {...form.register(`ressources.${index}.ressourceId`)}
+                className="flex-1"
+              />
+              <Input
+                label="Début"
+                type="datetime-local"
+                error={
+                  form.formState.errors.ressources?.[index]?.debut?.message
+                }
+                {...form.register(`ressources.${index}.debut`)}
+              />
+              <Input
+                label="Fin"
+                type="datetime-local"
+                error={
+                  form.formState.errors.ressources?.[index]?.fin?.message
+                }
+                {...form.register(`ressources.${index}.fin`)}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => supprimerReservation(index)}
+                aria-label="Supprimer cette réservation"
+              >
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </Button>
+            </div>
+          );
+        })}
+
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={ajouterReservation}
+          >
+            <Plus className="w-3 h-3 mr-1" aria-hidden="true" /> Ajouter une réservation
+          </Button>
+        </div>
+      </fieldset>
+
+      <div className="flex justify-end pt-4">
         <Button type="button" variant="ghost" onClick={() => form.reset()}>
           Annuler
         </Button>

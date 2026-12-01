@@ -1,4 +1,5 @@
-import type { Affectation, Ressource, Tournee } from '@/types/tournee';
+import type { Affectation, Tournee } from '@/types/tournee';
+import type { Ressource } from '@/types/ressource';
 import type { Verger } from '@/types/verger';
 
 /**
@@ -53,7 +54,7 @@ export function ressourceDisponible(
   creneau: Creneau,
   options: OptionsDisponibilite = {},
 ): boolean {
-  if (ressource.statut === 'MAINTENANCE' || ressource.statut === 'INDISPONIBLE') return false;
+  if (ressource.etat === 'EN_PANNE' || ressource.etat === 'INDISPONIBLE') return false;
 
   return !affectations.some(
     (affectation) =>
@@ -92,7 +93,7 @@ export function vergersDisponibles(
         (tournee) =>
           tournee.id !== options.ignorerTourneeId &&
           tournee.statut !== 'ANNULEE' &&
-          tournee.vergerIds.includes(verger.id) &&
+          tournee.etapes.some((e) => e.vergerId === verger.id) &&
           chevauche(tournee, creneau),
       ),
   );
