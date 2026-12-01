@@ -27,7 +27,14 @@ export function ChefEquipeView() {
   const { data } = useTournees();
   const mettreAJourAvancement = useMettreAJourAvancement();
 
-  const tournees = data?.content ?? [];
+  const { user } = useSession();
+
+  // Le backend ne renvoie que les tournées du chef connecté ; en mode
+  // démonstration toute la base est renvoyée, on refiltre sur son identifiant.
+  const toutes = data?.content ?? [];
+  const tournees = toutes.some((t: { chefEquipeId?: string }) => t.chefEquipeId === user?.id)
+    ? toutes.filter((t: { chefEquipeId?: string }) => t.chefEquipeId === user?.id)
+    : toutes;
 
   const [modaleId, setModaleId] = useState<string | null>(null);
   const [modaleEtapeIndex, setModaleEtapeIndex] = useState<number | null>(null);

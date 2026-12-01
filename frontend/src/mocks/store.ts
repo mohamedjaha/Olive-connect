@@ -11,9 +11,45 @@ export const CLEFS = {
   notifications: 'oliveconnect_notifications',
 } as const;
 
+/**
+ * Version du jeu de démonstration.
+ *
+ * Les mocks sont persistés dans le localStorage : quand la forme des objets
+ * change d'un jalon à l'autre, les données d'une version précédente doivent
+ * être jetées, sinon les pages lisent des champs qui n'existent plus
+ * (ex. `ressource.indisponibilites`, `tournee.etapes`).
+ */
+const CLE_VERSION = 'oliveconnect_mocks_version';
+const VERSION_MOCKS = 'M6';
+
+let versionVerifiee = false;
+
+/** Jette les données de démonstration d'une version antérieure. */
+export function verifierVersionMocks(): void {
+  if (versionVerifiee) return;
+  versionVerifiee = true;
+
+  try {
+    if (localStorage.getItem(CLE_VERSION) === VERSION_MOCKS) return;
+    Object.values(CLEFS).forEach((cle) => localStorage.removeItem(cle));
+    localStorage.setItem(CLE_VERSION, VERSION_MOCKS);
+  } catch {
+    // Stockage indisponible (navigation privée stricte) : rien à purger.
+  }
+}
+
 export function lire<T>(cle: string, defaut: readonly T[]): T[] {
+  verifierVersionMocks();
+
   const brut = localStorage.getItem(cle);
-  if (brut) return JSON.parse(brut) as T[];
+  if (brut) {
+    try {
+      const donnees = JSON.parse(brut) as T[];
+      if (Array.isArray(donnees)) return donnees;
+    } catch {
+      // Contenu corrompu : on réécrit le jeu de démonstration.
+    }
+  }
 
   const graine = structuredClone(defaut) as T[];
   ecrire(cle, graine);

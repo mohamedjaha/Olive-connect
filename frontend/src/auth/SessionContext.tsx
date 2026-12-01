@@ -85,6 +85,11 @@ export function SessionProvider({ children, adapter: adapterImpose }: SessionPro
   useEffect(
     () =>
       surExpirationSession(() => {
+        // Mode démonstration : le jeton « mock » n'est pas valide pour le
+        // backend. Un 401 vient forcément d'une route non mockée relayée au
+        // serveur : on ne déconnecte pas, sinon la page se vide toute seule.
+        if (adapter.mode === 'mock') return;
+
         void adapter.logout();
         if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
           window.location.assign('/login');
