@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw';
 import type { ApiError, Verger, VergerReferentiel } from '@/types/verger';
 import type { Tournee } from '@/types/tournee';
 import { vergersDisponibles } from '@/domain/planification';
-import { CLEFS, ecrire, lire, lirePagination, paginer } from './store';
+import { CLEFS, ecrire, lire } from './store';
 import { TOURNEES, VERGERS } from './fixtures';
 
 /** DTO brut renvoyé par le backend (`VergerResponse`). */
@@ -92,9 +92,12 @@ export const vergersHandlers = [
     return HttpResponse.json(libres.map(({ id, nom }) => ({ id, nom })));
   }),
 
+  // Route sans préfixe /api (évite l'erreur MSW si le navigateur tente
+  // un préchargement sur /vergers). Le frontend utilise /api/vergers.
+  http.get('/vergers', () => HttpResponse.json<VergerBrut[]>([])),
+
   http.get('/api/vergers', ({ request }) => {
     const url = new URL(request.url);
-    const { page, taille } = lirePagination(request);
     const proprietaireId = url.searchParams.get('proprietaireId');
     const statut = url.searchParams.get('statut');
 
@@ -102,7 +105,7 @@ export const vergersHandlers = [
     if (proprietaireId) donnees = donnees.filter((v) => v.agriculteurId === proprietaireId);
     if (statut) donnees = donnees.filter((v) => v.statut === statut);
 
-    return HttpResponse.json(paginer(donnees, page, taille));
+    return HttpResponse.json<VergerBrut[]>(donnees.map(vergerToBrut));
   }),
 
   http.get('/api/vergers/:id', ({ params }) => {

@@ -49,7 +49,8 @@ export function RessourcesListPage() {
   const [ressourceSelectionnee, setRessourceSelectionnee] = useState<Ressource | null>(null);
   const [suppressionId, setSuppressionId] = useState<string | null>(null);
 
-  const filteredRessources = ressources.slice(
+  const toutesLesRessources = Array.isArray(ressources) ? ressources : [];
+  const filteredRessources = toutesLesRessources.slice(
     liste.page * liste.taille,
     (liste.page + 1) * liste.taille,
   );
@@ -101,7 +102,7 @@ export function RessourcesListPage() {
           <CardTitle className="flex items-center gap-2">
             <span>Ressources</span>
             <span className="text-sm font-normal text-gray-500 dark:text-gray-400">
-              ({ressources.length})
+              ({toutesLesRessources.length})
             </span>
           </CardTitle>
           <div className="flex items-center gap-3 flex-wrap">
@@ -120,7 +121,7 @@ export function RessourcesListPage() {
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          {ressources.length === 0 ? (
+          {toutesLesRessources.length === 0 ? (
             <div className="py-12 text-center" style={{ color: 'var(--color-muted)' }}>
               Aucune ressource trouvée.
             </div>
@@ -185,7 +186,7 @@ export function RessourcesListPage() {
               ))}
             </div>
           )}
-          {ressources.length > liste.taille && (
+          {toutesLesRessources.length > liste.taille && (
             <div className="flex items-center justify-between px-4 py-3 border-t" style={{ borderColor: 'var(--color-rule)' }}>
               <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
                 Page {liste.page + 1}
