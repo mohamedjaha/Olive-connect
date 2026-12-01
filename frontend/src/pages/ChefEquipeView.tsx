@@ -24,16 +24,6 @@ export function ChefEquipeView() {
   const navigate = useNavigate();
   const { role } = useSession();
 
-  if (role !== 'CHEF_EQUIPE') {
-    return (
-      <div className="max-w-xl mx-auto text-center py-16">
-        <p className="text-lg text-gray-600 dark:text-gray-300">
-          Accès réservé au chef d'équipe.
-        </p>
-      </div>
-    );
-  }
-
   const { data } = useTournees();
   const mettreAJourAvancement = useMettreAJourAvancement();
 
@@ -43,6 +33,16 @@ export function ChefEquipeView() {
   const [modaleEtapeIndex, setModaleEtapeIndex] = useState<number | null>(null);
   const [avancement, setAvancement] = useState<string>('');
   const [quantite, setQuantite] = useState<string>('');
+
+  if (role !== 'CHEF_EQUIPE') {
+    return (
+      <div className="max-w-xl mx-auto text-center py-16">
+        <p className="text-lg text-gray-600 dark:text-gray-300">
+          Accès réservé au chef d'équipe.
+        </p>
+      </div>
+    );
+  }
 
   const ouvrirModale = (tourneeId: string, index: number, v: number) => {
     setModaleId(tourneeId);
