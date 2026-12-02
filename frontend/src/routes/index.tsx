@@ -46,6 +46,9 @@ const PressoirsListPage = lazy(() =>
 const ReceptionsListPage = lazy(() =>
   import('@/pages/ReceptionsListPage').then((m) => ({ default: m.ReceptionsListPage })),
 );
+const CartePage = lazy(() =>
+  import('@/pages/CartePage').then((m) => ({ default: m.CartePage })),
+);
 
 function PageLoader() {
   return (
@@ -183,9 +186,7 @@ export const router = createBrowserRouter([
       {
         path: 'carte',
         element: (
-          <ProtectedRoute>
-            <PageEnPreparation titre="Carte interactive" />
-          </ProtectedRoute>
+          <LazyPageWrapper Component={CartePage} />
         ),
       },
       {
