@@ -47,7 +47,7 @@ export const ROLE_HOME: Record<Role, string> = {
   VISITEUR: '/en-attente',
   AGRICULTEUR: '/vergers',
   RESPONSABLE_COLLECTE: '/tournees',
-  CHEF_EQUIPE: '/tournees',
+  CHEF_EQUIPE: '/chef-equipe',
   RESPONSABLE_LOGISTIQUE: '/ressources',
   RESPONSABLE_PRESSOIR: '/pressoirs',
   ADMIN: '/admin',

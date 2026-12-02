@@ -33,7 +33,7 @@ const NOTIFICATIONS: Notification[] = [
     dateCreation: '2026-11-28T09:00:00Z',
     lu: true,
     objetId: 't1',
-    destinataireId: 'chef1',
+    destinataireId: 'chef-1',
   },
 ];
 

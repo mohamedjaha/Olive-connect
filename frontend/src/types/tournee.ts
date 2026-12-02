@@ -1,78 +1,84 @@
-import type { PaginatedResponse, ApiError } from './common';
+import type { PaginatedResponse } from './common';
 import type { VergerReferentiel } from './verger';
+import type { Ressource } from './ressource';
 
 export type TypeRessource = 'OUVRIER' | 'TRACTEUR' | 'BENNE' | 'MATERIEL';
+
 export type StatutRessource = 'DISPONIBLE' | 'OCCUPEE' | 'MAINTENANCE' | 'INDISPONIBLE';
+
 export type StatutTournee = 'PLANIFIEE' | 'EN_COURS' | 'TERMINEE' | 'ANNULEE';
+
 export type StatutAffectation = 'PLANIFIEE' | 'CONFIRMEE' | 'EN_COURS' | 'TERMINEE' | 'ANNULEE';
 
-export interface Tournee {
-  id: string;
-  dateDebut: string;
-  dateFin: string;
-  chefEquipeId: string;
-  chefEquipeNom?: string;
-  vergerIds: string[];
-  /** Champ de lecture : renseigné par l'API à partir du référentiel. */
-  vergers?: VergerReferentiel[];
-  ressourceIds: string[];
-  ressources?: Ressource[];
-  pressoirId: string;
-  pressoirNom?: string;
-  statut: StatutTournee;
-  avancement: number; // 0-100
-  quantiteTotalePrevue?: number;
-  quantiteTotaleReelle?: number;
-  dateCreation: string;
-  dateMaj: string;
+/** Une étape = un verger à collecter dans la tournée (EtapeRequest/EtapeResponse). */
+export interface Etape {
+  vergerId: string;
+  ordre?: number;
+  demandeId?: string;
+  /** Lecture seule : renseigné par l'API. */
+  avancement?: number;
+  quantiteRecolteeKg?: number;
+  ressourceId?: string;
+  debut?: string;
+  fin?: string;
+  verger?: VergerReferentiel;
 }
 
+/** Corps de création d'une tournée (TourneeRequest). */
 export interface TourneeCreate {
   dateDebut: string;
   dateFin: string;
   chefEquipeId: string;
-  vergerIds: string[];
-  ressourceIds: string[];
-  pressoirId: string;
+  vergers: Etape[];
+  ressources?: RessourcePlanning[];
 }
 
-export interface TourneeUpdate {
-  dateDebut?: string;
-  dateFin?: string;
-  chefEquipeId?: string;
-  vergerIds?: string[];
-  ressourceIds?: string[];
-  pressoirId?: string;
-  statut?: StatutTournee;
-  avancement?: number;
+/** Réservation d'une ressource sur un créneau (RessourcePlanningRequest). */
+export interface RessourcePlanning {
+  ressourceId: string;
+  debut: string;
+  fin: string;
 }
 
-export interface Ressource {
+/** Tournée renvoyée par l'API (TourneeResponse). */
+export interface Tournee {
   id: string;
-  type: TypeRessource;
+  dateDebut: string;
+  dateFin: string;
+  statut: StatutTournee;
+  chefEquipeId: string;
+  chefEquipeNom?: string;
+  avancementGlobal?: number;
+  version?: number;
+  etapes: Etape[];
+  pressoirId?: string;
+  pressoirNom?: string;
+  ressources?: RessourcePlanning[];
+}
+
+/** Mise à jour de l'avancement par le chef d'équipe (AvancementRequest). */
+export interface AvancementRequest {
+  vergerId: string;
+  avancement: number;
+  quantiteRecolteeKg?: number;
+  version: number;
+}
+
+/** Chef d'équipe (référentiel). */
+export interface ChefEquipe {
+  id: string;
   nom: string;
-  reference?: string;
-  /** kg pour une benne, personnes pour une équipe, unités pour du matériel. */
-  capacite?: number;
-  statut: StatutRessource;
-  dateCreation: string;
-  dateMaj: string;
+  telephone?: string;
 }
 
-export interface RessourceCreate {
-  type: TypeRessource;
+/** Pressoir (référentiel). */
+export interface Pressoir {
+  id: string;
   nom: string;
-  reference?: string;
-  capacite?: number;
+  capaciteDisponible: number;
 }
 
-export interface RessourceUpdate {
-  nom?: string;
-  reference?: string;
-  capacite?: number;
-  statut?: StatutRessource;
-}
-
+/** Affectation d'une ressource à une tournée. */
 export interface Affectation {
   id: string;
   tourneeId: string;
@@ -83,24 +89,4 @@ export interface Affectation {
   statut: StatutAffectation;
 }
 
-export interface AffectationCreate {
-  tourneeId: string;
-  ressourceId: string;
-  dateDebut: string;
-  dateFin: string;
-}
-
-export interface ChefEquipe {
-  id: string;
-  nom: string;
-  telephone?: string;
-}
-
-export interface Pressoir {
-  id: string;
-  nom: string;
-  capaciteDisponible: number; // kg/jour
-  localisation?: { latitude: number; longitude: number };
-}
-
-export type { PaginatedResponse, ApiError };
+export type { PaginatedResponse };
