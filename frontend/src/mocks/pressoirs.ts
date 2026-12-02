@@ -11,7 +11,7 @@ import { CLEFS, ecrire, lire } from './store';
  * des réceptions en attente existent ; une capacité inférieure au poids réservé
  * est refusée (409).
  */
-const PRESSOIRS: Pressoir[] = [
+export const PRESSOIRS_MOCK: Pressoir[] = [
   {
     id: '64b7f0c2a1d3e4f5a6b7c8d1',
     nom: 'Pressoir Central Sfax',
@@ -126,11 +126,11 @@ function corpsVersPressoir(corps: CorpsPressoir): Omit<Pressoir, 'id' | 'capacit
 
 export const pressoirsHandlers = [
   http.get('/api/pressoirs', () => {
-    return HttpResponse.json<Pressoir[]>(lire(CLEFS.pressoirs, PRESSOIRS));
+    return HttpResponse.json<Pressoir[]>(lire(CLEFS.pressoirs, PRESSOIRS_MOCK));
   }),
 
   http.get('/api/pressoirs/:id/capacite', ({ params }) => {
-    const pressoirs = lire(CLEFS.pressoirs, PRESSOIRS);
+    const pressoirs = lire(CLEFS.pressoirs, PRESSOIRS_MOCK);
     const pressoir = pressoirs.find((candidat) => candidat.id === params.id);
     if (!pressoir) return erreur(404, 'Pressoir introuvable');
     return HttpResponse.json({
@@ -141,7 +141,7 @@ export const pressoirsHandlers = [
   }),
 
   http.get('/api/pressoirs/:id', ({ params }) => {
-    const pressoirs = lire(CLEFS.pressoirs, PRESSOIRS);
+    const pressoirs = lire(CLEFS.pressoirs, PRESSOIRS_MOCK);
     const pressoir = pressoirs.find((candidat) => candidat.id === params.id);
     if (!pressoir) return erreur(404, 'Pressoir introuvable');
     return HttpResponse.json(pressoir);
@@ -152,7 +152,7 @@ export const pressoirsHandlers = [
     const invalide = valider(corps);
     if (invalide) return erreur(400, invalide);
 
-    const pressoirs = lire(CLEFS.pressoirs, PRESSOIRS);
+    const pressoirs = lire(CLEFS.pressoirs, PRESSOIRS_MOCK);
     const pressoir: Pressoir = {
       id: identifiant(),
       ...corpsVersPressoir(corps),
@@ -167,7 +167,7 @@ export const pressoirsHandlers = [
     const invalide = valider(corps);
     if (invalide) return erreur(400, invalide);
 
-    const pressoirs = lire(CLEFS.pressoirs, PRESSOIRS);
+    const pressoirs = lire(CLEFS.pressoirs, PRESSOIRS_MOCK);
     const index = pressoirs.findIndex((candidat) => candidat.id === params.id);
     if (index === -1) return erreur(404, 'Pressoir introuvable');
 
@@ -195,7 +195,7 @@ export const pressoirsHandlers = [
       return erreur(400, 'Capacite totale finie et positive ou nulle obligatoire');
     }
 
-    const pressoirs = lire(CLEFS.pressoirs, PRESSOIRS);
+    const pressoirs = lire(CLEFS.pressoirs, PRESSOIRS_MOCK);
     const index = pressoirs.findIndex((candidat) => candidat.id === params.id);
     if (index === -1) return erreur(404, 'Pressoir introuvable');
 
@@ -216,7 +216,7 @@ export const pressoirsHandlers = [
   }),
 
   http.delete('/api/pressoirs/:id', ({ params }) => {
-    const pressoirs = lire(CLEFS.pressoirs, PRESSOIRS);
+    const pressoirs = lire(CLEFS.pressoirs, PRESSOIRS_MOCK);
     const pressoir = pressoirs.find((candidat) => candidat.id === params.id);
     if (!pressoir) return erreur(404, 'Pressoir introuvable');
     if (reserve(pressoir) > 0) {

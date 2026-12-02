@@ -5,6 +5,7 @@ import { alertesHandlers } from './alertes';
 import { tourneesHandlers } from './tournees';
 import { ressourcesHandlers } from './ressources';
 import { pressoirsHandlers } from './pressoirs';
+import { receptionsHandlers } from './receptions';
 import { notificationsHandlers } from './notifications';
 import { utilisateursHandlers } from './utilisateurs';
 
@@ -16,5 +17,6 @@ export const worker = setupWorker(
   ...tourneesHandlers,
   ...ressourcesHandlers,
   ...pressoirsHandlers,
+  ...receptionsHandlers,
   ...notificationsHandlers,
 );

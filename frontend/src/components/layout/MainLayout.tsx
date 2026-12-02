@@ -1,5 +1,5 @@
 import { Outlet, Link, NavLink, useNavigate } from 'react-router-dom';
-import { Menu, X, Home, MapPin, TreePine, AlertTriangle, Truck, Factory, Settings, User, ChevronDown, LogOut } from 'lucide-react';
+import { Menu, X, Home, MapPin, TreePine, AlertTriangle, Truck, Factory, ClipboardCheck, Settings, User, ChevronDown, LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { useSession } from '@/auth/SessionContext';
 import { libelleRole, normaliserRole } from '@/auth/roles';
@@ -14,6 +14,7 @@ const navigation = [
   { name: 'Carte', href: '/carte', icon: MapPin, public: true },
   { name: 'Ressources', href: '/ressources', icon: Truck, roles: ['RESPONSABLE_LOGISTIQUE'] },
   { name: 'Pressoirs', href: '/pressoirs', icon: Factory, roles: ['RESPONSABLE_PRESSOIR', 'RESPONSABLE_COLLECTE', 'ADMIN'] },
+  { name: 'Réceptions', href: '/receptions', icon: ClipboardCheck, roles: ['RESPONSABLE_PRESSOIR', 'RESPONSABLE_COLLECTE', 'ADMIN'] },
   { name: 'Administration', href: '/admin', icon: Settings, roles: ['ADMIN'] },
 ];
 
