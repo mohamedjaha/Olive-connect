@@ -1,0 +1,236 @@
+package com.oliveconnect.controller;
+
+import com.oliveconnect.model.Utilisateur;
+import com.oliveconnect.model.Verger;
+import com.oliveconnect.model.enums.Role;
+import com.oliveconnect.model.enums.StatutVerger;
+import com.oliveconnect.model.enums.TypeNotification;
+import com.oliveconnect.repository.NotificationRepository;
+import com.oliveconnect.repository.UtilisateurRepository;
+import com.oliveconnect.repository.VergerRepository;
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * M7 Jahha #3 : parcours complet recolte -> tournee -> suivi -> pressoir,
+ * plus les regles de capacite, de role et de confirmation (M7 Jahha #1-2).
+ */
+@SpringBootTest(properties = {
+        "spring.data.mongodb.uri=mongodb://127.0.0.1:27017/oliveconnect_m7_jahha_test",
+        "spring.data.mongodb.database=oliveconnect_m7_jahha_test",
+        "spring.data.mongodb.auto-index-creation=false"
+})
+@AutoConfigureMockMvc
+class M7ParcoursReceptionTest {
+
+    private static final String DEBUT = "2030-12-01T08:00:00Z";
+    private static final String FIN = "2030-12-01T18:00:00Z";
+
+    @Autowired MockMvc mvc;
+    @Autowired MongoTemplate mongo;
+    @Autowired UtilisateurRepository utilisateurs;
+    @Autowired VergerRepository vergers;
+    @Autowired NotificationRepository notifications;
+
+    private Utilisateur agriculteur;
+    private Utilisateur responsableCollecte;
+    private Utilisateur chef;
+    private Utilisateur admin;
+    private Utilisateur responsablePressoir;
+    private Utilisateur autreResponsable;
+    private Verger verger;
+
+    @BeforeEach
+    void preparer() {
+        mongo.getDb().drop();
+        agriculteur = utilisateur(Role.AGRICULTEUR);
+        responsableCollecte = utilisateur(Role.RESPONSABLE_COLLECTE);
+        chef = utilisateur(Role.CHEF_EQUIPE);
+        admin = utilisateur(Role.ADMIN);
+        responsablePressoir = utilisateur(Role.RESPONSABLE_PRESSOIR);
+        autreResponsable = utilisateur(Role.RESPONSABLE_PRESSOIR);
+        verger = vergers.insert(Verger.builder().nom("Verger M7").superficieHa(5.0).variete("Chemlali")
+                .statut(StatutVerger.DISPONIBLE).localisation(new GeoJsonPoint(10.76, 34.74))
+                .proprietaireId(agriculteur.getId()).build());
+    }
+
+    private Utilisateur utilisateur(Role role) {
+        return utilisateurs.insert(Utilisateur.builder().nom("Test").prenom("M7")
+                .email("m7-jahha-" + role.name().toLowerCase() + "-" + UUID.randomUUID() + "@example.com")
+                .role(role).actif(true).build());
+    }
+
+    private JwtRequestPostProcessor jeton(Utilisateur utilisateur) {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_" + utilisateur.getRole().name()))
+                .jwt(j -> j.claim("email", utilisateur.getEmail()).claim("email_verified", true));
+    }
+
+    private String idDepuis(String json) {
+        return JsonPath.parse(json).read("$.id", String.class);
+    }
+
+    private String corpsPressoir(double capacite, Utilisateur responsable) {
+        return "{\"nom\":\"Pressoir M7\",\"localisation\":{\"longitude\":10.76,\"latitude\":34.74},"
+                + "\"capaciteTotaleKg\":" + capacite + ",\"responsablesIds\":[\""
+                + responsable.getId().toHexString() + "\"]}";
+    }
+
+    private String pressoir(Utilisateur createur, String corps) throws Exception {
+        String reponse = mvc.perform(post("/api/pressoirs").with(jeton(createur))
+                        .contentType(MediaType.APPLICATION_JSON).content(corps))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return idDepuis(reponse);
+    }
+
+    private String tournee() throws Exception {
+        String corps = "{\"dateDebut\":\"" + DEBUT + "\",\"dateFin\":\"" + FIN + "\","
+                + "\"chefEquipeId\":\"" + chef.getId().toHexString() + "\","
+                + "\"vergers\":[{\"vergerId\":\"" + verger.getId().toHexString() + "\",\"ordre\":1}],"
+                + "\"ressources\":[]}";
+        String reponse = mvc.perform(post("/api/tournees").with(jeton(responsableCollecte))
+                        .contentType(MediaType.APPLICATION_JSON).content(corps))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return idDepuis(reponse);
+    }
+
+    @Test
+    void parcoursCompletRecolteTourneeSuiviEtReception() throws Exception {
+        // 1. Demande de recolte de l'agriculteur
+        String demande = "{\"type\":\"PLANIFIEE\",\"dateSouhaitee\":\"2030-12-01\",\"vergerId\":\""
+                + verger.getId().toHexString() + "\"}";
+        mvc.perform(post("/api/demandes").with(jeton(agriculteur))
+                        .contentType(MediaType.APPLICATION_JSON).content(demande))
+                .andExpect(status().isCreated());
+
+        // 2. Planification de la tournee et 3. suivi par le chef d'equipe
+        String tourneeId = tournee();
+        mvc.perform(put("/api/tournees/" + tourneeId + "/avancement").with(jeton(chef))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"vergerId\":\"" + verger.getId().toHexString()
+                                + "\",\"avancement\":100,\"quantiteRecolteeKg\":3000}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statut").value("TERMINEE"));
+
+        // 4. Pressoir et reception en attente (capacite reservee)
+        String pressoirId = pressoir(admin, corpsPressoir(10000, responsablePressoir));
+        String reception = "{\"pressoirId\":\"" + pressoirId + "\",\"tourneeId\":\"" + tourneeId
+                + "\",\"poidsPrevuKg\":3000}";
+        String reponse = mvc.perform(post("/api/receptions").with(jeton(responsablePressoir))
+                        .contentType(MediaType.APPLICATION_JSON).content(reception))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.statut").value("EN_ATTENTE"))
+                .andExpect(jsonPath("$.poidsPrevuKg").value(3000))
+                .andReturn().getResponse().getContentAsString();
+        String receptionId = idDepuis(reponse);
+
+        mvc.perform(get("/api/pressoirs/" + pressoirId).with(jeton(responsablePressoir)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.capaciteDisponibleKg").value(7000.0));
+
+        // 5. Confirmation avec poids reel et qualite
+        mvc.perform(put("/api/receptions/" + receptionId + "/confirmer").with(jeton(responsablePressoir))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"poidsKg\":2850,\"qualite\":\"BONNE\","
+                                + "\"dateReception\":\"2030-12-05T14:30:00Z\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statut").value("CONFIRMEE"))
+                .andExpect(jsonPath("$.poidsKg").value(2850))
+                .andExpect(jsonPath("$.qualite").value("BONNE"));
+
+        // 6. Notification M5 et capacite liberee
+        assertTrue(notifications.findByDestinataireIdAndLuFalse(responsablePressoir.getId()).stream()
+                .anyMatch(n -> n.getType() == TypeNotification.RECEPTION_CONFIRMEE
+                        && receptionId.equals(n.getObjetId().toHexString())));
+        mvc.perform(get("/api/pressoirs/" + pressoirId).with(jeton(responsablePressoir)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.capaciteDisponibleKg").value(10000.0));
+
+        mvc.perform(get("/api/receptions").with(jeton(responsableCollecte))
+                        .param("statut", "CONFIRMEE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void capaciteRolesEtConfirmationSontControles() throws Exception {
+        String pressoirId = pressoir(admin, corpsPressoir(10000, responsablePressoir));
+        String reception = "{\"pressoirId\":\"" + pressoirId
+                + "\",\"poidsPrevuKg\":3000,\"origine\":\"Apport direct\"}";
+
+        mvc.perform(post("/api/receptions").with(jeton(agriculteur))
+                        .contentType(MediaType.APPLICATION_JSON).content(reception))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/receptions").with(jeton(responsableCollecte))
+                        .contentType(MediaType.APPLICATION_JSON).content(reception))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/receptions").contentType(MediaType.APPLICATION_JSON).content(reception))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/receptions").with(jeton(autreResponsable))
+                        .contentType(MediaType.APPLICATION_JSON).content(reception))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/receptions").with(jeton(responsablePressoir))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(reception.replace("3000", "0")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/receptions").with(jeton(responsablePressoir))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(reception.replace("3000", "12000")))
+                .andExpect(status().isConflict());
+
+        String reponse = mvc.perform(post("/api/receptions").with(jeton(responsablePressoir))
+                        .contentType(MediaType.APPLICATION_JSON).content(reception))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String receptionId = idDepuis(reponse);
+
+        mvc.perform(put("/api/receptions/" + receptionId).with(jeton(responsablePressoir))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"poidsPrevuKg\":13000}"))
+                .andExpect(status().isConflict());
+
+        mvc.perform(put("/api/receptions/" + receptionId + "/confirmer").with(jeton(responsablePressoir))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"poidsKg\":0,\"qualite\":\"BONNE\"}"))
+                .andExpect(status().isBadRequest());
+
+        String confirmation = "{\"poidsKg\":2850,\"qualite\":\"BONNE\"}";
+        mvc.perform(put("/api/receptions/" + receptionId + "/confirmer").with(jeton(responsablePressoir))
+                        .contentType(MediaType.APPLICATION_JSON).content(confirmation))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/receptions/" + receptionId + "/confirmer").with(jeton(responsablePressoir))
+                        .contentType(MediaType.APPLICATION_JSON).content(confirmation))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/api/receptions").with(jeton(agriculteur)))
+                .andExpect(status().isForbidden());
+
+        String countApres = mvc.perform(get("/api/receptions").with(jeton(responsablePressoir))
+                        .param("statut", "EN_ATTENTE"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(0, JsonPath.parse(countApres).read("$.length()", Integer.class));
+    }
+}
