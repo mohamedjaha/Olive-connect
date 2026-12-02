@@ -71,13 +71,6 @@ export interface ChefEquipe {
   telephone?: string;
 }
 
-/** Pressoir (référentiel). */
-export interface Pressoir {
-  id: string;
-  nom: string;
-  capaciteDisponible: number;
-}
-
 /** Affectation d'une ressource à une tournée. */
 export interface Affectation {
   id: string;

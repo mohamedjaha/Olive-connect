@@ -40,6 +40,9 @@ const TourneesListPage = lazy(() =>
 const ChefEquipeView = lazy(() =>
   import('@/pages/ChefEquipeView').then((m) => ({ default: m.ChefEquipeView })),
 );
+const PressoirsListPage = lazy(() =>
+  import('@/pages/PressoirsListPage').then((m) => ({ default: m.PressoirsListPage })),
+);
 
 function PageLoader() {
   return (
@@ -193,8 +196,10 @@ export const router = createBrowserRouter([
       {
         path: 'pressoirs',
         element: (
-          <ProtectedRoute allowedRoles={['RESPONSABLE_PRESSOIR']}>
-            <PageEnPreparation titre="Pressoirs" />
+          <ProtectedRoute
+            allowedRoles={['RESPONSABLE_PRESSOIR', 'RESPONSABLE_COLLECTE', 'ADMIN']}
+          >
+            <LazyPageWrapper Component={PressoirsListPage} />
           </ProtectedRoute>
         ),
       },

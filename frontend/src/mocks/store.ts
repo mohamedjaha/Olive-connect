@@ -8,6 +8,7 @@ export const CLEFS = {
   tournees: 'oliveconnect_tournees',
   ressources: 'oliveconnect_ressources',
   affectations: 'oliveconnect_affectations',
+  pressoirs: 'oliveconnect_pressoirs',
   notifications: 'oliveconnect_notifications',
 } as const;
 
@@ -20,7 +21,7 @@ export const CLEFS = {
  * (ex. `ressource.indisponibilites`, `tournee.etapes`).
  */
 const CLE_VERSION = 'oliveconnect_mocks_version';
-const VERSION_MOCKS = 'M6';
+const VERSION_MOCKS = 'M7';
 
 let versionVerifiee = false;
 

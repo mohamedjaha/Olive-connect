@@ -13,7 +13,7 @@ const navigation = [
   { name: 'Tournées', href: '/tournees', icon: Truck, roles: ['RESPONSABLE_COLLECTE', 'CHEF_EQUIPE'] },
   { name: 'Carte', href: '/carte', icon: MapPin, public: true },
   { name: 'Ressources', href: '/ressources', icon: Truck, roles: ['RESPONSABLE_LOGISTIQUE'] },
-  { name: 'Pressoirs', href: '/pressoirs', icon: Factory, roles: ['RESPONSABLE_PRESSOIR'] },
+  { name: 'Pressoirs', href: '/pressoirs', icon: Factory, roles: ['RESPONSABLE_PRESSOIR', 'RESPONSABLE_COLLECTE', 'ADMIN'] },
   { name: 'Administration', href: '/admin', icon: Settings, roles: ['ADMIN'] },
 ];
 
