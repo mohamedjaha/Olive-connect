@@ -4,11 +4,11 @@ import type {
   AvancementRequest,
   ChefEquipe,
   PaginatedResponse,
-  Pressoir,
   Tournee,
   TourneeCreate,
 } from '@/types/tournee';
 import type { Ressource } from '@/types/ressource';
+import type { Pressoir } from '@/types/pressoir';
 import type { VergerReferentiel as VergerRef } from '@/types/verger';
 
 /**

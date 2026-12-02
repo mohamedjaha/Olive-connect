@@ -1,17 +1,12 @@
 import { http, HttpResponse } from 'msw';
 import type { ApiError } from '@/types/common';
-import type { ChefEquipe, Pressoir, Tournee } from '@/types/tournee';
+import type { ChefEquipe, Tournee } from '@/types/tournee';
 import { CLEFS, ecrire, lire } from './store';
 
 const CHEFS_EQUIPE: ChefEquipe[] = [
   { id: 'chef-1', nom: 'Ahmed Ben Ali', telephone: '+216 20 111 222' },
   { id: 'chef-2', nom: 'Mohamed Trabelsi', telephone: '+216 21 333 444' },
   { id: 'chef-3', nom: 'Karim Gharbi', telephone: '+216 22 555 666' },
-];
-
-const PRESSOIRS: Pressoir[] = [
-  { id: 'pressoir-1', nom: 'Pressoir Central Sfax', capaciteDisponible: 4200 },
-  { id: 'pressoir-2', nom: 'Pressoir El Amra', capaciteDisponible: 1800 },
 ];
 
 const TOURNEEES: Tournee[] = [
@@ -59,8 +54,6 @@ export const tourneesHandlers = [
   // laisse passer la requête vers le proxy Vite (backend réel), qui répond 401
   // et déconnecte la session de démonstration.
   http.get('/api/chefs-equipe', () => HttpResponse.json<ChefEquipe[]>(CHEFS_EQUIPE)),
-
-  http.get('/api/pressoirs', () => HttpResponse.json<Pressoir[]>(PRESSOIRS)),
 
   // GET /api/tournees : liste simple (pas de Page<T>), filtres statut + chefEquipeId.
   http.get('/api/tournees', ({ request }) => {
