@@ -2,6 +2,7 @@ package com.oliveconnect.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.oliveconnect.dto.AvancementRequest;
+import com.oliveconnect.dto.CarteVergerPublicResponse;
 import com.oliveconnect.dto.CreneauDto;
 import com.oliveconnect.dto.DemandeRecolteRequest;
 import com.oliveconnect.dto.DemandeRecolteResponse;
@@ -63,7 +64,8 @@ public class OpenApiConfig {
             ReceptionRequest.class,
             ReceptionConfirmationRequest.class,
             ReceptionUpdateRequest.class,
-            ReceptionResponse.class);
+            ReceptionResponse.class,
+            CarteVergerPublicResponse.class);
 
     @Bean
     public OpenAPI oliveConnectOpenAPI() {

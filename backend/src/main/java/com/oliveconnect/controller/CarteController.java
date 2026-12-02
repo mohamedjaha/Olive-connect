@@ -1,16 +1,16 @@
 package com.oliveconnect.controller;
 
 import com.oliveconnect.dto.CarteVergerDonnees;
+import com.oliveconnect.dto.CarteVergerPublicResponse;
 import com.oliveconnect.dto.CarteVergerResponse;
 import com.oliveconnect.service.CarteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -48,12 +48,14 @@ public class CarteController {
         return service.rendement(id, debut, fin);
     }
 
-    /** Le cahier des charges exige une validation des champs publics avant exposition. */
     @GetMapping("/api/public/carte/vergers")
     @PreAuthorize("permitAll()")
-    @Operation(summary = "Carte publique - en attente de validation", description = "Aucune donnee de verger exposee tant que les champs publics ne sont pas approuves.")
-    @ApiResponse(responseCode = "503", description = "Carte publique non activee")
-    public void publique() {
-        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Carte publique en attente de validation");
+    @SecurityRequirements
+    @Operation(summary = "Carte publique", description = "Projection publique distincte : nom, variete, localisation, "
+            + "statut, maturite et rendement kg/ha. Aucun identifiant de proprietaire, aucun surlignage, "
+            + "aucune donnee privee. L'en-tete Authorization est ignore (CarteSecurityFilter).")
+    @ApiResponse(responseCode = "200", description = "Vergers publics (champs non sensibles uniquement)")
+    public List<CarteVergerPublicResponse> publique() {
+        return service.listerPublic();
     }
 }
