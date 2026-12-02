@@ -13,6 +13,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -52,15 +53,18 @@ public class SecurityConfig {
     private final GoogleJwtValidators validateurs;
     private final AuthenticationEntryPoint entreeNonAuthentifiee;
     private final AccessDeniedHandler accesRefuse;
+    private final CarteSecurityFilter carteSecurityFilter;
 
     public SecurityConfig(JwtAuthConverter jwtAuthConverter,
                           GoogleJwtValidators validateurs,
                           AuthenticationEntryPoint entreeNonAuthentifiee,
-                          AccessDeniedHandler accesRefuse) {
+                          AccessDeniedHandler accesRefuse,
+                          CarteSecurityFilter carteSecurityFilter) {
         this.jwtAuthConverter = jwtAuthConverter;
         this.validateurs = validateurs;
         this.entreeNonAuthentifiee = entreeNonAuthentifiee;
         this.accesRefuse = accesRefuse;
+        this.carteSecurityFilter = carteSecurityFilter;
     }
 
     /** Decodeur : signature JWKS Google + validateurs iss/exp/aud centralises. */
@@ -93,6 +97,9 @@ public class SecurityConfig {
                 .anyRequest().authenticated())
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(
                 jwt -> jwt.jwtAuthenticationConverter(jwtAuthConverter)))
+            // M8 Jahha : separation publique/privee de la carte, apres le decodage
+            // du jeton mais avant toute decision d'autorisation.
+            .addFilterBefore(carteSecurityFilter, AuthorizationFilter.class)
             .exceptionHandling(erreurs -> erreurs
                 .authenticationEntryPoint(entreeNonAuthentifiee)
                 .accessDeniedHandler(accesRefuse));

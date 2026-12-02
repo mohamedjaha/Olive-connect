@@ -1,6 +1,7 @@
 package com.oliveconnect.service;
 
 import com.oliveconnect.dto.CarteVergerDonnees;
+import com.oliveconnect.dto.CarteVergerPublicResponse;
 import com.oliveconnect.dto.CarteVergerResponse;
 import com.oliveconnect.repository.CarteAggregationRepository;
 import com.oliveconnect.repository.UtilisateurRepository;
@@ -34,6 +35,28 @@ public class CarteService {
         Periode p = periode(debut, fin);
         return carte.chercher(scope, null, p.debut(), p.fin(), p.maintenant()).stream()
                 .map(v -> reponse(v, scope != null)).toList();
+    }
+
+    /**
+     * Projection publique : aucun appel a {@link #proprietaireAutorise()}, aucun
+     * filtre par utilisateur, aucun champ de propriete. Meme un jeton valide ne
+     * peut pas influencer cette reponse (voir CarteSecurityFilter).
+     */
+    public List<CarteVergerPublicResponse> listerPublic() {
+        Periode p = periode(null, null);
+        return carte.chercher(null, null, p.debut(), p.fin(), p.maintenant()).stream()
+                .map(this::reponsePublique)
+                .toList();
+    }
+
+    private CarteVergerPublicResponse reponsePublique(CarteVergerDonnees v) {
+        CarteVergerDonnees.Rendement r = v.rendement();
+        CarteVergerPublicResponse.RendementPublic rendement = r == null ? null
+                : new CarteVergerPublicResponse.RendementPublic(
+                        r.kgHa(), r.indication(), r.debut(), r.fin());
+        return new CarteVergerPublicResponse(v.id(), v.nom(), v.variete(),
+                new CarteVergerPublicResponse.Localisation(v.longitude(), v.latitude()),
+                v.statut(), v.maturite(), rendement);
     }
 
     public CarteVergerDonnees.Rendement rendement(String id, String debut, String fin) {

@@ -68,8 +68,15 @@ class CarteControllerTest {
         mvc.perform(get(url(a))).andExpect(status().isUnauthorized());
     }
 
-    @Test void cartePubliqueSansFuiteAvantValidation() throws Exception {
-        mvc.perform(get("/api/public/carte/vergers")).andExpect(status().isServiceUnavailable());
+    @Test void cartePubliqueSansFuiteDeDonneesPrivees() throws Exception {
+        // M8 Jahha : la route publique expose une projection distincte,
+        // sans identifiant de proprietaire ni surlignage ni quantite brute.
+        mvc.perform(get("/api/public/carte/vergers")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].estProprietaire").doesNotExist())
+                .andExpect(jsonPath("$[0].proprietaireId").doesNotExist())
+                .andExpect(jsonPath("$[0].superficieHa").doesNotExist())
+                .andExpect(jsonPath("$[0].rendement.quantiteRecolteeKg").doesNotExist());
     }
 
     @Test void agriculteurVoitUniquementSesVergers() throws Exception {
