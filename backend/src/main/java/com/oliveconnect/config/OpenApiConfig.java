@@ -9,6 +9,10 @@ import com.oliveconnect.dto.LocalisationDto;
 import com.oliveconnect.dto.RessourceRequest;
 import com.oliveconnect.dto.RessourceResponse;
 import com.oliveconnect.dto.RessourceUpdateRequest;
+import com.oliveconnect.dto.ReceptionConfirmationRequest;
+import com.oliveconnect.dto.ReceptionRequest;
+import com.oliveconnect.dto.ReceptionResponse;
+import com.oliveconnect.dto.ReceptionUpdateRequest;
 import com.oliveconnect.dto.TourneeRequest;
 import com.oliveconnect.dto.TourneeResponse;
 import com.oliveconnect.dto.VergerRequest;
@@ -54,7 +58,12 @@ public class OpenApiConfig {
             RessourceUpdateRequest.class,
             TourneeRequest.class,
             TourneeResponse.class,
-            AvancementRequest.class);
+            AvancementRequest.class,
+            // M7 : receptions des pressoirs.
+            ReceptionRequest.class,
+            ReceptionConfirmationRequest.class,
+            ReceptionUpdateRequest.class,
+            ReceptionResponse.class);
 
     @Bean
     public OpenAPI oliveConnectOpenAPI() {
