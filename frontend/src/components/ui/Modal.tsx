@@ -21,6 +21,31 @@ const sizeClasses = {
   full: 'max-w-4xl',
 };
 
+/* Verrou de défilement partagé : plusieurs modales peuvent être montées en même
+   temps (liste + confirmation), la page ne doit être rendue qu'à la dernière. */
+let modalesOuvertes = 0;
+let overflowPrecedent: { html: string; body: string } | null = null;
+
+function verrouillerDefilement() {
+  modalesOuvertes += 1;
+  if (modalesOuvertes > 1) return;
+  overflowPrecedent = {
+    html: document.documentElement.style.overflow,
+    body: document.body.style.overflow,
+  };
+  // html ET body : bloquer le seul body laisse la page défiler sous la modale sur mobile.
+  document.documentElement.style.overflow = 'hidden';
+  document.body.style.overflow = 'hidden';
+}
+
+function deverrouillerDefilement() {
+  modalesOuvertes = Math.max(0, modalesOuvertes - 1);
+  if (modalesOuvertes > 0) return;
+  document.documentElement.style.overflow = overflowPrecedent?.html ?? '';
+  document.body.style.overflow = overflowPrecedent?.body ?? '';
+  overflowPrecedent = null;
+}
+
 export function Modal({ isOpen, onClose, title, description, children, size = 'md', showClose = true }: ModalProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -29,7 +54,7 @@ export function Modal({ isOpen, onClose, title, description, children, size = 'm
   useEffect(() => {
     if (!isOpen) return;
     previousActiveElement.current = document.activeElement as HTMLElement;
-    document.body.style.overflow = 'hidden';
+    verrouillerDefilement();
     const overlay = overlayRef.current;
     const content = contentRef.current;
     const handleKeyDown = (e: globalThis.KeyboardEvent) => {
@@ -43,7 +68,7 @@ export function Modal({ isOpen, onClose, title, description, children, size = 'm
     overlay?.addEventListener('click', handleOverlayClick);
     content?.focus();
     return () => {
-      document.body.style.overflow = '';
+      deverrouillerDefilement();
       document.removeEventListener('keydown', handleKeyDown);
       overlay?.removeEventListener('click', handleOverlayClick);
       previousActiveElement.current?.focus();
@@ -80,7 +105,7 @@ export function Modal({ isOpen, onClose, title, description, children, size = 'm
           ref={contentRef}
           tabIndex={-1}
           className={`
-            w-full ${sizeClasses[size]} entry animate-slide-up max-h-[90vh] overflow-y-auto
+            w-full ${sizeClasses[size]} entry animate-slide-up modal-panel
           `}
         >
           {(title || showClose) && (
