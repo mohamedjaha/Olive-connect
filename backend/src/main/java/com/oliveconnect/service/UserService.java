@@ -12,6 +12,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+
 @Service
 public class UserService {
     private final UtilisateurRepository utilisateurRepository;
@@ -57,12 +59,16 @@ public class UserService {
         return utilisateur;
     }
 
+    /** Administration M9 : liste complete des comptes, accessible a ADMIN seulement. */
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<Utilisateur> listerUtilisateurs() {
+        exigerAdmin();
+        return utilisateurRepository.findAll();
+    }
+
     @PreAuthorize("hasRole('ADMIN')")
     public Utilisateur attribuerRole(ObjectId utilisateurId, Role nouveauRole) {
-        Utilisateur administrateur = consulterProfil();
-        if (administrateur.getRole() != Role.ADMIN) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Operation reservee aux administrateurs");
-        }
+        exigerAdmin();
         if (utilisateurId == null || nouveauRole == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Identifiant et role obligatoires");
         }
@@ -70,6 +76,31 @@ public class UserService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable"));
         utilisateur.setRole(nouveauRole);
         return utilisateurRepository.save(utilisateur);
+    }
+
+    /** Activation / desactivation d'un compte par un administrateur (M9). */
+    @PreAuthorize("hasRole('ADMIN')")
+    public Utilisateur changerActif(ObjectId utilisateurId, Boolean actif) {
+        Utilisateur administrateur = exigerAdmin();
+        if (utilisateurId == null || actif == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Identifiant et etat obligatoires");
+        }
+        if (administrateur.getId().equals(utilisateurId) && !actif) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Un administrateur ne peut pas desactiver son propre compte");
+        }
+        Utilisateur utilisateur = utilisateurRepository.findById(utilisateurId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable"));
+        utilisateur.setActif(actif);
+        return utilisateurRepository.save(utilisateur);
+    }
+
+    private Utilisateur exigerAdmin() {
+        Utilisateur administrateur = consulterProfil();
+        if (administrateur.getRole() != Role.ADMIN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Operation reservee aux administrateurs");
+        }
+        return administrateur;
     }
 
     private String emailAuthentifie() {
