@@ -6,6 +6,8 @@ import { Select } from '@/components/ui/Select';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/Card';
 import { vergerCreateSchema, vergerUpdateSchema, type VergerCreateForm, type VergerUpdateForm } from './schemas';
 import { LIBELLE_TYPE_OLIVE, LIBELLE_MATURITE } from '@/domain/libelles';
+import { Crosshair, Loader2 } from 'lucide-react';
+import { useState } from 'react';
 
 interface VergerFormProps {
   defaultValues?: Partial<VergerCreateForm>;
@@ -19,6 +21,8 @@ const MATURITE_OPTIONS = Object.entries(LIBELLE_MATURITE).map(([value, label]) =
 
 export function VergerForm({ defaultValues, onSubmit, isLoading, mode }: VergerFormProps) {
   const schema = mode === 'create' ? vergerCreateSchema : vergerUpdateSchema;
+  const [isLocating, setIsLocating] = useState(false);
+
   const {
     register,
     handleSubmit,
@@ -47,6 +51,37 @@ export function VergerForm({ defaultValues, onSubmit, isLoading, mode }: VergerF
   const handleLngChange = (value: string) => {
     const num = parseFloat(value);
     if (!isNaN(num)) setValue('localisation.longitude', num, { shouldValidate: true });
+  };
+
+  const utiliserMaPosition = () => {
+    if (!navigator.geolocation) {
+      alert('La géolocalisation n\'est pas disponible sur ce navigateur.');
+      return;
+    }
+    if (!window.isSecureContext) {
+      alert('La géolocalisation nécessite une connexion sécurisée (HTTPS ou localhost).');
+      return;
+    }
+
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        setValue('localisation.latitude', latitude);
+        setValue('localisation.longitude', longitude);
+        setIsLocating(false);
+        alert(`Position trouvée : ${latitude.toFixed(6)}, ${longitude.toFixed(6)}`);
+      },
+      (err) => {
+        setIsLocating(false);
+        let msg = 'Impossible de récupérer la position.';
+        if (err.code === err.PERMISSION_DENIED) msg = 'Permission refusée. Autorisez la géolocalisation dans votre navigateur.';
+        else if (err.code === err.TIMEOUT) msg = 'Délai dépassé.';
+        else if (err.code === err.POSITION_UNAVAILABLE) msg = 'Position indisponible.';
+        alert(msg);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
   };
 
   return (
@@ -83,28 +118,52 @@ export function VergerForm({ defaultValues, onSubmit, isLoading, mode }: VergerF
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
-              type="number"
-              step="0.000001"
-              min="-90"
-              max="90"
-              label="Latitude *"
-              placeholder="34.740600"
-              error={errors.localisation?.latitude?.message}
-              value={lat?.toString() ?? ''}
-              onChange={(e) => handleLatChange(e.target.value)}
-            />
-            <Input
-              type="number"
-              step="0.000001"
-              min="-180"
-              max="180"
-              label="Longitude *"
-              placeholder="10.760300"
-              error={errors.localisation?.longitude?.message}
-              value={lng?.toString() ?? ''}
-              onChange={(e) => handleLngChange(e.target.value)}
-            />
+            <div className="flex flex-col gap-2 md:gap-4">
+              <Input
+                type="number"
+                step="0.000001"
+                min="-90"
+                max="90"
+                label="Latitude *"
+                placeholder="34.740600"
+                error={errors.localisation?.latitude?.message}
+                value={lat?.toString() ?? ''}
+                onChange={(e) => handleLatChange(e.target.value)}
+              />
+              <Input
+                type="number"
+                step="0.000001"
+                min="-180"
+                max="180"
+                label="Longitude *"
+                placeholder="10.760300"
+                error={errors.localisation?.longitude?.message}
+                value={lng?.toString() ?? ''}
+                onChange={(e) => handleLngChange(e.target.value)}
+              />
+            </div>
+            <div className="flex items-end">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={utiliserMaPosition}
+                disabled={isLocating}
+                className="whitespace-nowrap h-11"
+                aria-label="Utiliser ma position actuelle"
+              >
+                {isLocating ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+                    Localisation...
+                  </>
+                ) : (
+                  <>
+                    <Crosshair className="w-4 h-4 mr-2" aria-hidden="true" />
+                    Utiliser ma position
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
 
           <Select

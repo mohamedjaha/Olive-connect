@@ -77,7 +77,19 @@ export function SessionProvider({ children, adapter: adapterImpose }: SessionPro
   // Le jeton de session alimente l'intercepteur Axios (Authorization: Bearer).
   useEffect(() => {
     definirJeton(session?.accessToken ?? null);
-  }, [session?.accessToken]);
+
+    // En mode mock, on stocke l'email et le rôle pour les headers MSW (x-mock-user-email, x-mock-role)
+    if (adapter.mode === 'mock' && typeof window !== 'undefined') {
+      if (session?.user) {
+        window.sessionStorage.setItem('oliveconnect_mock_user_email', session.user.email);
+        const role = normaliserRole(session.user.roles[0]);
+        window.sessionStorage.setItem('oliveconnect_mock_user_role', role);
+      } else {
+        window.sessionStorage.removeItem('oliveconnect_mock_user_email');
+        window.sessionStorage.removeItem('oliveconnect_mock_user_role');
+      }
+    }
+  }, [session?.accessToken, session?.user?.email, session?.user?.roles, adapter.mode]);
 
   // Un 401 côté API : deconnecte puis redirige vers la connexion. Le cache
   // React Query est vide par le branchement global de main.tsx (qui detient
