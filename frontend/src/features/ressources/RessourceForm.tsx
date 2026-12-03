@@ -12,6 +12,8 @@ interface Props {
   ressource?: Ressource;
   onSubmit: (data: RessourceCreate) => Promise<void>;
   isLoading: boolean;
+  /** Ferme le formulaire (modale) ; par défaut, réinitialise les champs. */
+  onAnnuler?: () => void;
 }
 
 const CATEGORIE_OPTIONS = [
@@ -27,7 +29,7 @@ const ETAT_OPTIONS = [
   { value: 'EN_PANNE', label: 'En panne' },
 ];
 
-export function RessourceForm({ ressource, onSubmit, isLoading }: Props) {
+export function RessourceForm({ ressource, onSubmit, isLoading, onAnnuler }: Props) {
   const form = useForm<Valeurs>({
     resolver: zodResolver(ressourceSchema),
     defaultValues: {
@@ -139,7 +141,7 @@ export function RessourceForm({ ressource, onSubmit, isLoading }: Props) {
       </fieldset>
 
       <div className="flex justify-end gap-2 pt-4">
-        <Button type="button" variant="ghost" onClick={() => form.reset()}>
+        <Button type="button" variant="ghost" onClick={onAnnuler ?? (() => form.reset())}>
           Annuler
         </Button>
         <Button type="submit" loading={isLoading}>

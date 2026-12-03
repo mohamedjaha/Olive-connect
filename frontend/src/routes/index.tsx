@@ -49,6 +49,12 @@ const ReceptionsListPage = lazy(() =>
 const CartePage = lazy(() =>
   import('@/pages/CartePage').then((m) => ({ default: m.CartePage })),
 );
+const AdminPage = lazy(() =>
+  import('@/pages/AdminPage').then((m) => ({ default: m.AdminPage })),
+);
+const IntranetPage = lazy(() =>
+  import('@/pages/IntranetPage').then((m) => ({ default: m.IntranetPage })),
+);
 
 function PageLoader() {
   return (
@@ -221,7 +227,15 @@ export const router = createBrowserRouter([
         path: 'admin',
         element: (
           <ProtectedRoute allowedRoles={['ADMIN']}>
-            <PageEnPreparation titre="Administration" />
+            <LazyPageWrapper Component={AdminPage} />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'intranet',
+        element: (
+          <ProtectedRoute allowedRoles={['ADMIN', 'RESPONSABLE_COLLECTE']}>
+            <LazyPageWrapper Component={IntranetPage} />
           </ProtectedRoute>
         ),
       },

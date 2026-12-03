@@ -12,9 +12,11 @@ import type { TourneeCreate } from '@/types/tournee';
 interface Props {
   onSubmit: (data: TourneeCreate) => Promise<void>;
   isLoading: boolean;
+  /** Ferme le formulaire (modale) ; par défaut, réinitialise les champs. */
+  onAnnuler?: () => void;
 }
 
-export function TourneeForm({ onSubmit, isLoading }: Props) {
+export function TourneeForm({ onSubmit, isLoading, onAnnuler }: Props) {
   const { data: vergers = [] } = useReferentielVergers();
   const { data: chefs = [] } = useChefsEquipe();
   const { data: ressources = [] } = useRessourcesDisponibles();
@@ -256,7 +258,7 @@ export function TourneeForm({ onSubmit, isLoading }: Props) {
       </fieldset>
 
       <div className="flex justify-end pt-4">
-        <Button type="button" variant="ghost" onClick={() => form.reset()}>
+        <Button type="button" variant="ghost" onClick={onAnnuler ?? (() => form.reset())}>
           Annuler
         </Button>
         <Button type="submit" loading={isLoading}>

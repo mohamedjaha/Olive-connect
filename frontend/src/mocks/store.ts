@@ -13,6 +13,8 @@ export const CLEFS = {
   cartePrive: 'oliveconnect_carte_prive',
   cartePublic: 'oliveconnect_carte_public',
   notifications: 'oliveconnect_notifications',
+  utilisateurs: 'oliveconnect_utilisateurs',
+  importStatut: 'oliveconnect_import_statut_mock',
 } as const;
 
 /**
@@ -24,7 +26,7 @@ export const CLEFS = {
  * (ex. `ressource.indisponibilites`, `tournee.etapes`).
  */
 const CLE_VERSION = 'oliveconnect_mocks_version';
-const VERSION_MOCKS = 'M8';
+const VERSION_MOCKS = 'M9';
 
 let versionVerifiee = false;
 
