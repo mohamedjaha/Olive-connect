@@ -7,6 +7,9 @@
  *  - `POST /api/users/register`    : inscription, corps `{ nom, prenom, telephone }`.
  *    L'email vient du jeton Google, jamais du formulaire ;
  *  - `PATCH /api/users/{id}/role`  : attribution d'un rôle, réservée à `ADMIN`.
+ *  - `GET   /api/users`            : liste des comptes, réservée à `ADMIN`.
+ *  - `PATCH /api/users/{id}/actif` : activation / désactivation, réservée à
+ *    `ADMIN` (un administrateur ne peut pas désactiver son propre compte).
  *
  * Aucun rôle n'est accepté à l'inscription : le backend crée un `VISITEUR`.
  */
@@ -38,7 +41,14 @@ export const utilisateursApi = {
   inscrire: (demande: DemandeInscription) =>
     clientHttp.post<Profil>('/users/register', demande),
 
+  /** Liste complète des comptes (administrateur uniquement). */
+  lister: () => clientHttp.get<Profil[]>('/users'),
+
   /** Attribution d'un rôle (administrateur uniquement). */
   attribuerRole: (id: string, role: Role) =>
     clientHttp.patch<Profil>(`/users/${id}/role`, { role }),
+
+  /** Activation / désactivation d'un compte (administrateur uniquement). */
+  changerActif: (id: string, actif: boolean) =>
+    clientHttp.patch<Profil>(`/users/${id}/actif`, { actif }),
 };
