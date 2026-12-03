@@ -55,7 +55,13 @@
 .field .num { font-family: var(--font-outlier); font-variant-numeric: tabular-nums; }
 
 .entry { border-radius: var(--radius-entry); background: var(--color-paper-2); box-shadow: 0 0 0 1px var(--color-ink), var(--shadow-lift); overflow: hidden; }
+/* Panneau de modale : .entry impose overflow:hidden, qui l'emporte sur l'utilitaire
+   Tailwind overflow-y-auto (les utilitaires vivent dans une couche, pas cette règle).
+   Sans ce bloc, un formulaire plus haut que l'écran était coupé et le bouton de
+   validation restait inaccessible sur mobile. */
+.modal-panel { max-height: 90vh; max-height: 90dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .entry-head { padding: var(--space-md) var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.modal-panel .entry-head { background: var(--color-paper-2); }
 .entry-body { padding: var(--space-md) var(--space-lg); }
 .entry-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-sm) var(--space-md); }
 .entry-grid > div { display: flex; flex-direction: column; gap: var(--space-3xs); }
