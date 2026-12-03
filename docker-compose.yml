@@ -1,0 +1,75 @@
+# OliveConnect — socle Docker (J1, rôle A — Infra)
+#
+# Contrat de départ (docs/deploiement-roadmap.md §6) :
+#   - services : nginx, backend, mongo ; réseau `web` ; volume `mongo_data` ;
+#   - seuls les ports 80 et 443 sont publiés ; backend (8080) et Mongo (27017)
+#     restent internes, joignables uniquement par nom de service ;
+#   - la version de l'image backend est lue par la variable IMAGE_TAG
+#     (posée par le workflow CI de C, défaut = latest).
+#
+# J1 : seuls `mongo` et `nginx` sont actifs (test de socle).
+# Le service `backend` est prêt, commenté jusqu'à la première image
+# ghcr.io/mohamedjaha/olive-connect/backend produite par le workflow de C.
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: oliveconnect-mongo
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - web
+    # Port interne uniquement : jamais publié sur Internet.
+    expose:
+      - "27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- Activer à l'arrivée de la première image CI (J1→J2) ------------------
+  # backend:
+  #   image: ghcr.io/mohamedjaha/olive-connect/backend:${IMAGE_TAG:-latest}
+  #   container_name: oliveconnect-backend
+  #   restart: unless-stopped
+  #   environment:
+  #     SPRING_DATA_MONGODB_URI: mongodb://mongo:27017/oliveconnect
+  #   depends_on:
+  #     mongo:
+  #       condition: service_healthy
+  #   networks:
+  #     - web
+  #   # Port interne uniquement : nginx est la seule porte d'entrée.
+  #   expose:
+  #     - "8080"
+
+  nginx:
+    image: nginx:alpine
+    container_name: oliveconnect-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      # Configuration et fichiers du front montés par B (J2) :
+      # - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      # - ./frontend/dist:/var/www/oliveconnect:ro
+      - /var/www/oliveconnect:/usr/share/nginx/html:ro
+    networks:
+      - web
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  mongo_data:
+
+networks:
+  web:
+    driver: bridge

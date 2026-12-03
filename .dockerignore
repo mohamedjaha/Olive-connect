@@ -1,0 +1,26 @@
+# Cible les fichiers envoyés dans le contexte de build (Dockerfiles de B et C).
+# Tenu par A. Ne rien mettre de personnel ou de volumineux ici.
+
+# Secrets et credentials — JAMAIS dans une image
+client_secret_*.json
+*.env
+.env.*
+!*.env.example
+
+# Dossiers de build et dépendances
+frontend/node_modules/
+frontend/dist/
+backend/target/
+
+# Résultats de tests et captures
+results/
+*.log
+
+# Travail local et IDE
+.idea/
+.vscode/
+*.iml
+
+# Documents du projet (hors image)
+*.pdf
+docs/
