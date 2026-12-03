@@ -62,6 +62,9 @@ services:
       args:
         VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
         VITE_MAPBOX_TOKEN: ${VITE_MAPBOX_TOKEN:-}
+        # Mode d'authentification du build : `mock` (démo) ou `oidc` (réel).
+        VITE_AUTH_MODE: ${VITE_AUTH_MODE:-oidc}
+        VITE_ENABLE_MOCKS: ${VITE_ENABLE_MOCKS:-false}
     container_name: oliveconnect-nginx
     restart: unless-stopped
     ports:
