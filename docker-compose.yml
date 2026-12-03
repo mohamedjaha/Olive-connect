@@ -58,6 +58,10 @@ services:
     build:
       context: .
       dockerfile: docker/nginx.Dockerfile
+      # Secrets de build lus dans /opt/oliveconnect/.env (jamais dans git).
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+        VITE_MAPBOX_TOKEN: ${VITE_MAPBOX_TOKEN:-}
     container_name: oliveconnect-nginx
     restart: unless-stopped
     ports:
