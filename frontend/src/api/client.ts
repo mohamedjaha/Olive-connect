@@ -148,6 +148,26 @@ instance.interceptors.request.use((config) => {
     const role = window.sessionStorage.getItem('oliveconnect_mock_user_role');
     if (email) config.headers.set('x-mock-user-email', email);
     if (role) config.headers.set('x-mock-role', role);
+
+    // Au premier rendu, l'effet du SessionProvider n'a pas encore rempli le
+    // sessionStorage : on relit la session persistée pour éviter un 403
+    // transitoire sur les routes d'administration.
+    if (!email || !role) {
+      try {
+        const brut = window.localStorage.getItem('oliveconnect_session');
+        const session = brut
+          ? (JSON.parse(brut) as { user?: { email?: string; roles?: string[] } })
+          : null;
+        if (!email && session?.user?.email) {
+          config.headers.set('x-mock-user-email', session.user.email);
+        }
+        if (!role && session?.user?.roles?.[0]) {
+          config.headers.set('x-mock-role', session.user.roles[0].toUpperCase());
+        }
+      } catch {
+        // Session illisible : les handlers répondront 403, comme le backend.
+      }
+    }
   }
 
   return config;

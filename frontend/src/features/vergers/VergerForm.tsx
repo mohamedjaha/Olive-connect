@@ -14,12 +14,14 @@ interface VergerFormProps {
   onSubmit: (data: VergerCreateForm | VergerUpdateForm) => Promise<void>;
   isLoading?: boolean;
   mode: 'create' | 'update';
+  /** Ferme le formulaire (modale) ; par défaut, retour à la page précédente. */
+  onAnnuler?: () => void;
 }
 
 const TYPE_OLIVE_OPTIONS = Object.entries(LIBELLE_TYPE_OLIVE).map(([value, label]) => ({ value, label }));
 const MATURITE_OPTIONS = Object.entries(LIBELLE_MATURITE).map(([value, label]) => ({ value, label }));
 
-export function VergerForm({ defaultValues, onSubmit, isLoading, mode }: VergerFormProps) {
+export function VergerForm({ defaultValues, onSubmit, isLoading, mode, onAnnuler }: VergerFormProps) {
   const schema = mode === 'create' ? vergerCreateSchema : vergerUpdateSchema;
   const [isLocating, setIsLocating] = useState(false);
 
@@ -180,7 +182,7 @@ export function VergerForm({ defaultValues, onSubmit, isLoading, mode }: VergerF
         </CardContent>
 
         <CardFooter className="justify-end entry-foot" style={{ borderColor: 'var(--color-rule)' }}>
-          <Button type="button" variant="ghost" onClick={() => window.history.back()}>
+          <Button type="button" variant="ghost" onClick={onAnnuler ?? (() => window.history.back())}>
             Annuler
           </Button>
           <Button type="submit" loading={isLoading}>
