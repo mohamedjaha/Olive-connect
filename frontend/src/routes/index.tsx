@@ -40,6 +40,15 @@ const TourneesListPage = lazy(() =>
 const ChefEquipeView = lazy(() =>
   import('@/pages/ChefEquipeView').then((m) => ({ default: m.ChefEquipeView })),
 );
+const PressoirsListPage = lazy(() =>
+  import('@/pages/PressoirsListPage').then((m) => ({ default: m.PressoirsListPage })),
+);
+const ReceptionsListPage = lazy(() =>
+  import('@/pages/ReceptionsListPage').then((m) => ({ default: m.ReceptionsListPage })),
+);
+const CartePage = lazy(() =>
+  import('@/pages/CartePage').then((m) => ({ default: m.CartePage })),
+);
 
 function PageLoader() {
   return (
@@ -177,9 +186,7 @@ export const router = createBrowserRouter([
       {
         path: 'carte',
         element: (
-          <ProtectedRoute>
-            <PageEnPreparation titre="Carte interactive" />
-          </ProtectedRoute>
+          <LazyPageWrapper Component={CartePage} />
         ),
       },
       {
@@ -193,8 +200,20 @@ export const router = createBrowserRouter([
       {
         path: 'pressoirs',
         element: (
-          <ProtectedRoute allowedRoles={['RESPONSABLE_PRESSOIR']}>
-            <PageEnPreparation titre="Pressoirs" />
+          <ProtectedRoute
+            allowedRoles={['RESPONSABLE_PRESSOIR', 'RESPONSABLE_COLLECTE', 'ADMIN']}
+          >
+            <LazyPageWrapper Component={PressoirsListPage} />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'receptions',
+        element: (
+          <ProtectedRoute
+            allowedRoles={['RESPONSABLE_PRESSOIR', 'RESPONSABLE_COLLECTE', 'ADMIN']}
+          >
+            <LazyPageWrapper Component={ReceptionsListPage} />
           </ProtectedRoute>
         ),
       },

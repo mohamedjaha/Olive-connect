@@ -1,6 +1,7 @@
 import type { Alerte } from '@/types/alerte';
 import type { Recolte } from '@/types/recolte';
-import type { ChefEquipe, Pressoir, Affectation, Tournee } from '@/types/tournee';
+import type { ChefEquipe, Affectation, Tournee } from '@/types/tournee';
+import type { Pressoir } from '@/types/pressoir';
 import type { Ressource } from '@/types/ressource';
 import type { Verger } from '@/types/verger';
 
@@ -134,19 +135,28 @@ export const CHEFS_EQUIPE: ChefEquipe[] = [
 
 export const PRESSOIRS: Pressoir[] = [
   {
-    id: 'p1',
+    id: '64b7f0c2a1d3e4f5a6b7c8d1',
     nom: 'Pressoir Central Sfax',
-    capaciteDisponible: 15000,
+    localisation: { longitude: 10.76, latitude: 34.74 },
+    capaciteTotaleKg: 18000,
+    capaciteDisponibleKg: 15000,
+    responsablesIds: [],
   },
   {
-    id: 'p2',
+    id: '64b7f0c2a1d3e4f5a6b7c8d2',
     nom: 'Pressoir El Amra',
-    capaciteDisponible: 8000,
+    localisation: { longitude: 10.63, latitude: 34.53 },
+    capaciteTotaleKg: 9000,
+    capaciteDisponibleKg: 8000,
+    responsablesIds: [],
   },
   {
-    id: 'p3',
+    id: '64b7f0c2a1d3e4f5a6b7c8d3',
     nom: 'Pressoir Mahres',
-    capaciteDisponible: 6000,
+    localisation: { longitude: 10.5, latitude: 34.53 },
+    capaciteTotaleKg: 7000,
+    capaciteDisponibleKg: 6000,
+    responsablesIds: [],
   },
 ];
 

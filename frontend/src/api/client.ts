@@ -138,6 +138,18 @@ instance.interceptors.request.use((config) => {
     jeton = token;
     config.headers.set('Authorization', `Bearer ${token}`);
   }
+
+  // Mode mock (MSW) : on transmet l'email et le rôle pour que les handlers
+  // puissent filtrer par rôle (ex. agriculteur = ses vergers seulement).
+  // Ces headers ne sont lus que par les mocks, jamais par le vrai backend.
+  const estModeMock = import.meta.env.VITE_ENABLE_MOCKS === 'true' && import.meta.env.VITE_AUTH_MODE === 'mock';
+  if (estModeMock && typeof window !== 'undefined') {
+    const email = window.sessionStorage.getItem('oliveconnect_mock_user_email');
+    const role = window.sessionStorage.getItem('oliveconnect_mock_user_role');
+    if (email) config.headers.set('x-mock-user-email', email);
+    if (role) config.headers.set('x-mock-role', role);
+  }
+
   return config;
 });
 

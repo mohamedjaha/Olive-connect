@@ -7,6 +7,7 @@ import type {
   StatutTournee,
   TypeRessource,
 } from '@/types/tournee';
+import type { QualiteOlive, StatutReception } from '@/types/reception';
 
 /**
  * Libellés affichés pour chaque vocabulaire contrôlé.
@@ -88,4 +89,15 @@ export const LIBELLE_STATUT_RESSOURCE: Record<StatutRessource, string> = {
   OCCUPEE: 'Occupée',
   MAINTENANCE: 'Maintenance',
   INDISPONIBLE: 'Indisponible',
+};
+
+export const LIBELLE_STATUT_RECEPTION: Record<StatutReception, string> = {
+  EN_ATTENTE: 'En attente',
+  CONFIRMEE: 'Confirmée',
+};
+
+export const LIBELLE_QUALITE_OLIVE: Record<QualiteOlive, string> = {
+  BONNE: 'Bonne',
+  MOYENNE: 'Moyenne',
+  MAUVAISE: 'Mauvaise',
 };

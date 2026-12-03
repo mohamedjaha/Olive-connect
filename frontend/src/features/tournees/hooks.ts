@@ -15,11 +15,14 @@ export function useTournees(params?: {
   size?: number;
   statut?: string;
   chefEquipeId?: string;
+  /** Permet de suspendre la lecture (ex. rôle sans accès aux tournées). */
+  enabled?: boolean;
 }) {
   return useQuery({
     queryKey: ['tournees', params],
     queryFn: () => tourneesApi.list(params),
     placeholderData: (prev) => prev,
+    enabled: params?.enabled ?? true,
   });
 }
 

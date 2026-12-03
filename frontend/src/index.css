@@ -26,7 +26,7 @@
 .animate-slide-down { animation: slide-down 200ms var(--ease-out); }
 
 /* Hallmark component utilities */
-.btn { min-height: 48px; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill); padding: 0 var(--space-lg); font-weight: 500; background: var(--color-paper-2); color: var(--color-ink); box-shadow: inset 0 1px 0 var(--color-sheet), 0 1px 1px var(--color-rule); transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out); }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill); padding: 0 var(--space-lg); font-weight: 500; background: var(--color-paper-2); color: var(--color-ink); box-shadow: inset 0 1px 0 var(--color-sheet), 0 1px 1px var(--color-rule); transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out); }
 .btn:hover { box-shadow: inset 0 1px 0 var(--color-sheet), 0 2px 4px -1px var(--color-rule); }
 .btn:active { transform: translateY(1px); box-shadow: inset 0 1px 0 var(--color-sheet), inset 0 -1px 0 var(--color-ink); }
 .btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
@@ -45,7 +45,7 @@
 .field label { position: absolute; left: var(--space-md); top: var(--space-xs); font-size: var(--text-xs); font-weight: 500; color: var(--color-muted); pointer-events: none; transition: transform var(--dur-micro) var(--ease-out), font-size var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
 .field input, .field select, .field textarea { width: 100%; min-height: 52px; padding: var(--space-lg) var(--space-md) var(--space-sm); border: var(--rule-hair) solid var(--color-muted); border-radius: var(--radius-pill); background: white; color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); transition: border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out); }
 .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--color-focus); box-shadow: 0 0 0 3px var(--color-accent-soft); }
-.field input:not(:placeholder-shown) + label, .field input:focus + label, .field select:not([value=""]) + label, .field select:focus + label, .field textarea:not(:placeholder-shown) + label, .field textarea:focus + label { transform: translateY(-1.75rem) scale(0.85); font-size: var(--text-xs); color: var(--color-ink-2); }
+.field input:not(:placeholder-shown) + label, .field input:focus + label, .field textarea:not(:placeholder-shown) + label, .field textarea:focus + label { font-size: var(--text-xs); color: var(--color-ink-2); }
 /* Champs date / heure natifs : l'état « vide » n'est pas détectable, l'étiquette
    resterait posée sur la valeur. On lui réserve sa place au-dessus du champ
    (uniquement quand il y a une étiquette). */
@@ -55,7 +55,13 @@
 .field .num { font-family: var(--font-outlier); font-variant-numeric: tabular-nums; }
 
 .entry { border-radius: var(--radius-entry); background: var(--color-paper-2); box-shadow: 0 0 0 1px var(--color-ink), var(--shadow-lift); overflow: hidden; }
+/* Panneau de modale : .entry impose overflow:hidden, qui l'emporte sur l'utilitaire
+   Tailwind overflow-y-auto (les utilitaires vivent dans une couche, pas cette règle).
+   Sans ce bloc, un formulaire plus haut que l'écran était coupé et le bouton de
+   validation restait inaccessible sur mobile. */
+.modal-panel { max-height: 90vh; max-height: 90dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .entry-head { padding: var(--space-md) var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.modal-panel .entry-head { background: var(--color-paper-2); }
 .entry-body { padding: var(--space-md) var(--space-lg); }
 .entry-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-sm) var(--space-md); }
 .entry-grid > div { display: flex; flex-direction: column; gap: var(--space-3xs); }

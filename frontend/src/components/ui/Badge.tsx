@@ -8,6 +8,7 @@ import type {
   StatutRessource,
   StatutTournee,
 } from '@/types/tournee';
+import type { QualiteOlive, StatutReception } from '@/types/reception';
 
 export type BadgeVariant = 'accent' | 'green' | 'muted' | 'error' | 'default';
 
@@ -104,4 +105,15 @@ export const VARIANTE_STATUT_AFFECTATION: Record<StatutAffectation, BadgeVariant
   EN_COURS: 'accent',
   TERMINEE: 'green',
   ANNULEE: 'error',
+};
+
+export const VARIANTE_STATUT_RECEPTION: Record<StatutReception, BadgeVariant> = {
+  EN_ATTENTE: 'accent',
+  CONFIRMEE: 'green',
+};
+
+export const VARIANTE_QUALITE_OLIVE: Record<QualiteOlive, BadgeVariant> = {
+  BONNE: 'green',
+  MOYENNE: 'accent',
+  MAUVAISE: 'error',
 };
