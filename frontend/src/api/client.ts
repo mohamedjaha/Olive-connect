@@ -79,16 +79,21 @@ export function chaineDeRequete<T extends object>(parametres?: T): string {
 
 type GestionnaireExpiration = () => void;
 
-let surExpiration: GestionnaireExpiration | null = null;
+/**
+ * Tous les abonnés à l'expiration de session (main.tsx vide le cache React
+ * Query, SessionProvider déconnecte...). Un Set : plusieurs abonnements
+ * coexistent, aucun n'écrase les autres (audit C2).
+ */
+const ABONNES_EXPIRATION = new Set<GestionnaireExpiration>();
 
 /**
  * Branche la réaction à un 401 (déconnexion + redirection côté SessionProvider).
  * Retourne la fonction de désabonnement.
  */
 export function surExpirationSession(gestionnaire: GestionnaireExpiration): () => void {
-  surExpiration = gestionnaire;
+  ABONNES_EXPIRATION.add(gestionnaire);
   return () => {
-    if (surExpiration === gestionnaire) surExpiration = null;
+    ABONNES_EXPIRATION.delete(gestionnaire);
   };
 }
 
@@ -114,12 +119,16 @@ function estJetonExpire(token: string): boolean {
 function declencherExpiration(): void {
   jeton = null;
   sessionExpiree = true;
-  surExpiration?.();
+  for (const abonne of ABONNES_EXPIRATION) abonne();
 }
+
+/** Délai maximal d'attente d'une réponse du backend (audit C2 : pas de requête suspendue à l'infini). */
+const DELAI_ATTENTE_MS = 15_000;
 
 const instance = axios.create({
   baseURL: BASE,
   headers: { 'Content-Type': 'application/json' },
+  timeout: DELAI_ATTENTE_MS,
 });
 
 instance.interceptors.request.use((config) => {
@@ -182,7 +191,11 @@ instance.interceptors.response.use(
 
     const statut = erreur.response?.status ?? 0;
     const corps = erreur.response?.data ?? null;
-    const message = messageDe(corps) ?? erreur.message ?? `HTTP ${statut}`;
+    const message =
+      messageDe(corps) ??
+      (erreur.code === 'ECONNABORTED'
+        ? 'Le serveur n\u2019a pas répondu dans le délai (15 s)'
+        : erreur.message ?? `HTTP ${statut}`);
 
     if (statut === 401) {
       // Arrete immediatement polls/retries et vide le jeton cote client.

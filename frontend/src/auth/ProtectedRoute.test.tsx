@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute, PublicRoute } from './ProtectedRoute';
 import { SessionProvider } from './SessionContext';
@@ -8,7 +9,8 @@ import type { Session } from './session';
 
 function monter(adapter: FauxAdapter, chemin: string) {
   return render(
-    <SessionProvider adapter={adapter}>
+    <QueryClientProvider client={new QueryClient()}>
+      <SessionProvider adapter={adapter}>
       <MemoryRouter initialEntries={[chemin]}>
         <Routes>
           <Route
@@ -37,7 +39,8 @@ function monter(adapter: FauxAdapter, chemin: string) {
           <Route path="/vergers" element={<p>Espace vergers</p>} />
         </Routes>
       </MemoryRouter>
-    </SessionProvider>,
+      </SessionProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -85,23 +88,25 @@ describe('ProtectedRoute', () => {
 describe('PublicRoute', () => {
   function monterPublic(session: Session | null) {
     return render(
-      <SessionProvider adapter={new FauxAdapter(session)}>
-        <MemoryRouter initialEntries={['/login']}>
-          <Routes>
-            <Route
-              path="/login"
-              element={
-                <PublicRoute>
-                  <p>Formulaire de connexion</p>
-                </PublicRoute>
-              }
-            />
-            <Route path="/vergers" element={<p>Espace vergers</p>} />
-            <Route path="/inscription" element={<p>Page inscription</p>} />
-            <Route path="/en-attente" element={<p>Compte en attente</p>} />
-          </Routes>
-        </MemoryRouter>
-      </SessionProvider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <SessionProvider adapter={new FauxAdapter(session)}>
+          <MemoryRouter initialEntries={['/login']}>
+            <Routes>
+              <Route
+                path="/login"
+                element={
+                  <PublicRoute>
+                    <p>Formulaire de connexion</p>
+                  </PublicRoute>
+                }
+              />
+              <Route path="/vergers" element={<p>Espace vergers</p>} />
+              <Route path="/inscription" element={<p>Page inscription</p>} />
+              <Route path="/en-attente" element={<p>Compte en attente</p>} />
+            </Routes>
+          </MemoryRouter>
+        </SessionProvider>
+      </QueryClientProvider>,
     );
   }
 
