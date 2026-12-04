@@ -178,12 +178,24 @@ public class ReceptionService {
         ObjectId acteur = authentifie.identifiant(utilisateurs);
         exigerLecture();
         Query query = new Query();
-        if (pressoirId != null) {
-            query.addCriteria(Criteria.where("pressoirId").is(pressoirId));
-        } else if (authentifie.aLeRole("RESPONSABLE_PRESSOIR") && !authentifie.aLeRole("ADMIN")) {
+        // IDOR (audit C3) : un responsable pressoir ne peut JAMAIS sortir du
+        // perimetre de ses pressoirs, meme en passant un pressoirId explicite
+        // qui pointe vers le pressoir d'un autre responsable.
+        boolean responsablePressoir =
+                authentifie.aLeRole("RESPONSABLE_PRESSOIR") && !authentifie.aLeRole("ADMIN");
+        if (responsablePressoir) {
             List<ObjectId> miens = pressoirs.findByResponsablesIdsContaining(acteur).stream()
                     .map(Pressoir::getId).toList();
-            query.addCriteria(Criteria.where("pressoirId").in(miens));
+            if (pressoirId != null) {
+                if (!miens.contains(pressoirId)) {
+                    throw erreur(HttpStatus.FORBIDDEN, "Reception d'un autre pressoir");
+                }
+                query.addCriteria(Criteria.where("pressoirId").is(pressoirId));
+            } else {
+                query.addCriteria(Criteria.where("pressoirId").in(miens));
+            }
+        } else if (pressoirId != null) {
+            query.addCriteria(Criteria.where("pressoirId").is(pressoirId));
         }
         if (statut != null) {
             query.addCriteria(Criteria.where("statut").is(statut));
