@@ -4,7 +4,6 @@ import { Loader2 } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { ProtectedRoute, PublicRoute } from '@/auth/ProtectedRoute';
 import { useSession } from '@/auth/SessionContext';
-import { accueilPourRole } from '@/auth/roles';
 import { Badge } from '@/components/ui/Badge';
 
 // Pages livrées au fil des jalons. Seules l'authentification et l'inscription
@@ -55,6 +54,9 @@ const AdminPage = lazy(() =>
 const IntranetPage = lazy(() =>
   import('@/pages/IntranetPage').then((m) => ({ default: m.IntranetPage })),
 );
+const AccueilPage = lazy(() =>
+  import('@/pages/AccueilPage').then((m) => ({ default: m.AccueilPage })),
+);
 
 function PageLoader() {
   return (
@@ -96,14 +98,19 @@ function PageEnPreparation({ titre }: { titre: string }) {
   );
 }
 
-/** Entrée du site : accueil du rôle, inscription, ou page de connexion. */
+/** Entrée du site : tableau de bord d'accueil, inscription, ou connexion. */
 function AccueilRedirect() {
-  const { isLoading, isAuthenticated, profilComplet, role } = useSession();
+  const { isLoading, isAuthenticated, profilComplet } = useSession();
 
   if (isLoading) return <PageLoader />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
-  return <Navigate to={profilComplet ? accueilPourRole(role) : '/inscription'} replace />;
+  // Profil incomplet (visiteur en attente de validation) : circuit existant.
+  if (!profilComplet) return <Navigate to="/inscription" replace />;
+
+  // Utilisateur validé : le tableau de bord d'accueil remplace la redirection
+  // sèche vers la page métier du rôle.
+  return <LazyPageWrapper Component={AccueilPage} />;
 }
 
 export const router = createBrowserRouter([
