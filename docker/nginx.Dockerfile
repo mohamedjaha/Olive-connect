@@ -29,8 +29,9 @@ RUN npm run build
 # ---------- Étape 2 : nginx ----------
 FROM nginx:1.27-alpine
 
-COPY docker/nginx/nginx.conf     /etc/nginx/nginx.conf
-COPY docker/nginx/default.conf   /etc/nginx/conf.d/default.conf
+COPY docker/nginx/nginx.conf      /etc/nginx/nginx.conf
+COPY docker/nginx/default.conf    /etc/nginx/conf.d/default.conf
+COPY docker/nginx/site-commun.inc /etc/nginx/conf.d/site-commun.inc
 COPY --from=front /app/dist      /var/www/oliveconnect
 
 EXPOSE 80 443
