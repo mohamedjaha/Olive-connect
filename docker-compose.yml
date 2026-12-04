@@ -70,6 +70,9 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    # 8080 : port de démonstration locale, jamais publié (tunnel SSH seulement).
+    expose:
+      - "8080"
     volumes:
       # Certificats générés par A (auto-signé aujourd'hui, Let's Encrypt demain),
       # aux chemins standard de Certbot : nginx n'a jamais à changer.
