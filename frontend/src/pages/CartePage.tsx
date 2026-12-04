@@ -70,25 +70,25 @@ export function CartePage() {
               </Badge>
             )}
           </h1>
-          <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+          <div className="flex flex-col sm:flex-row sm:items-end gap-3">
             <Input
               label="Début"
               type="date"
               value={debutLocale}
               onChange={(e) => setDebut(e.target.value)}
-              className="w-full sm:w-48"
+              className="w-full sm:w-40"
             />
             <Input
               label="Fin"
               type="date"
               value={finLocale}
               onChange={(e) => setFin(e.target.value)}
-              className="w-full sm:w-48"
+              className="w-full sm:w-40"
             />
-            <Button onClick={handleFiltrer} className="whitespace-nowrap" disabled={isLoading}>
+            <Button onClick={handleFiltrer} size="sm" className="whitespace-nowrap sm:mb-0.5" disabled={isLoading}>
               <Filter className="w-4 h-4 mr-1" aria-hidden="true" /> Filtrer
             </Button>
-            <Button variant="outline" onClick={handleReset} className="whitespace-nowrap" disabled={isLoading}>
+            <Button variant="outline" onClick={handleReset} size="sm" className="whitespace-nowrap sm:mb-0.5" disabled={isLoading}>
               <RefreshCw className="w-4 h-4 mr-1" aria-hidden="true" /> Réinitialiser
             </Button>
           </div>
@@ -124,7 +124,7 @@ export function CartePage() {
               center={[10.76, 34.74]}
               zoom={11}
               markers={markers}
-              style="mapbox://styles/mapbox/light-v11"
+              style="mapbox://styles/mapbox/streets-v12"
             />
           </CardContent>
         </Card>
