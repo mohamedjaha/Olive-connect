@@ -45,6 +45,8 @@ services:
       MONGODB_URI: mongodb://mongo:27017/oliveconnect
       # Supervision (J3) : traces Zipkin vers Jaeger.
       ZIPKIN_ENDPOINT: ${ZIPKIN_ENDPOINT:-http://jaeger:9411/api/v2/spans}
+      # CORS : origine du site déployé + origines de dev.
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://oliveconnect-fedi.swedencentral.cloudapp.azure.com,http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173}
       # Diagnostic temporaire : traces de securite completes (a retirer).
       LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY: TRACE
     depends_on:
