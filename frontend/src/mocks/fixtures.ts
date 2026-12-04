@@ -6,10 +6,10 @@ import type { Ressource } from '@/types/ressource';
 import type { Verger } from '@/types/verger';
 
 /**
- * Jeu de dÃ©monstration unique.
+ * Jeu de démonstration unique.
  *
- * Tous les mocks lisent ces tableaux. Un nom de verger n'est plus inventÃ© dans
- * le handler des tournÃ©es : il vient d'ici, comme dans le rÃ©fÃ©rentiel rÃ©el.
+ * Tous les mocks lisent ces tableaux. Un nom de verger n'est plus inventé dans
+ * le handler des tournées : il vient d'ici, comme dans le référentiel réel.
  */
 
 export const VERGERS: Verger[] = [
@@ -47,7 +47,7 @@ export const RECOLTES: Recolte[] = [
     agriculteurId: 'agr1',
     type: 'PLANIFIEE',
     dateSouhaitee: '2025-11-20',
-    motif: 'MaturitÃ© optimale',
+    motif: 'Maturité optimale',
     statut: 'TERMINEE',
     dateCreation: '2025-11-10T10:00:00Z',
   },
@@ -57,7 +57,7 @@ export const RECOLTES: Recolte[] = [
     agriculteurId: 'agr1',
     type: 'URGENTE',
     dateSouhaitee: '2025-11-25',
-    motif: 'Risque de pluies annoncÃ©es',
+    motif: 'Risque de pluies annoncées',
     statut: 'PLANIFIEE',
     dateCreation: '2025-11-22T14:30:00Z',
   },
@@ -80,14 +80,14 @@ export const ALERTES: Alerte[] = [
     agriculteurId: 'agr1',
     categorie: 'MATURITE',
     description:
-      "Les olives du verger Nord ont atteint leur maturitÃ© optimale pour la rÃ©colte. Taux d'huile estimÃ© Ã  22%.",
+      "Les olives du verger Nord ont atteint leur maturité optimale pour la récolte. Taux d'huile estimé à 22%.",
     localisation: { latitude: 34.7406, longitude: 10.7603 },
     statut: 'TRAITEE',
     dateCreation: '2025-11-10T08:30:00Z',
     dateMaj: '2025-11-10T10:00:00Z',
     dateTraitement: '2025-11-10T10:00:00Z',
     traitePar: 'resp1',
-    commentaireTraitement: 'RÃ©colte planifiÃ©e pour le 20/11, tournÃ©e T1 crÃ©Ã©e.',
+    commentaireTraitement: 'Récolte planifiée pour le 20/11, tournée T1 créée.',
   },
   {
     id: 'a2',
@@ -95,7 +95,7 @@ export const ALERTES: Alerte[] = [
     agriculteurId: 'agr1',
     categorie: 'PROBLEME',
     description:
-      "PrÃ©sence de mouche de l'olive dÃ©tectÃ©e sur plusieurs arbres. Traitement recommandÃ© sous 48h.",
+      "Présence de mouche de l'olive détectée sur plusieurs arbres. Traitement recommandé sous 48h.",
     localisation: { latitude: 34.741, longitude: 10.761 },
     statut: 'EN_COURS',
     dateCreation: '2025-11-22T16:45:00Z',
@@ -107,7 +107,7 @@ export const ALERTES: Alerte[] = [
     vergerId: 'v2',
     agriculteurId: 'agr1',
     categorie: 'MATURITE',
-    description: 'MaturitÃ© mi-avancÃ©e, surveiller pour rÃ©colte dans 2-3 semaines selon mÃ©tÃ©o.',
+    description: 'Maturité mi-avancée, surveiller pour récolte dans 2-3 semaines selon météo.',
     statut: 'NOUVELLE',
     dateCreation: '2025-11-23T09:15:00Z',
     dateMaj: '2025-11-23T09:15:00Z',
@@ -235,7 +235,7 @@ export const RESSOURCES: Ressource[] = [
   },
   {
     id: 'r5',
-    nom: 'Ã‰quipe de cueillette - Groupe A',
+    nom: 'Équipe de cueillette - Groupe A',
     categorie: 'OUVRIER',
     etat: 'OPERATIONNELLE',
     disponible: true,
@@ -244,7 +244,7 @@ export const RESSOURCES: Ressource[] = [
   },
   {
     id: 'r6',
-    nom: 'Ã‰quipe de cueillette - Groupe B',
+    nom: 'Équipe de cueillette - Groupe B',
     categorie: 'OUVRIER',
     etat: 'OPERATIONNELLE',
     disponible: true,
@@ -253,7 +253,7 @@ export const RESSOURCES: Ressource[] = [
   },
   {
     id: 'r7',
-    nom: 'Filets de rÃ©colte (lot de 20)',
+    nom: 'Filets de récolte (lot de 20)',
     categorie: 'MATERIEL',
     etat: 'OPERATIONNELLE',
     disponible: true,
@@ -262,7 +262,7 @@ export const RESSOURCES: Ressource[] = [
   },
   {
     id: 'r8',
-    nom: 'Vibrateurs olÃ©icoles (x4)',
+    nom: 'Vibrateurs oléicoles (x4)',
     categorie: 'MATERIEL',
     etat: 'OPERATIONNELLE',
     disponible: true,

@@ -5,12 +5,12 @@ import { CLEFS, ecrire, lire } from './store';
 import { RECOLTES } from './fixtures';
 
 /**
- * Mocks du module demandes de rÃ©colte, alignÃ©s sur `DemandeRecolteController` :
+ * Mocks du module demandes de récolte, alignés sur `DemandeRecolteController` :
  *   - `GET    /api/demandes`             : liste simple (pas de Page<T>) ;
- *   - `POST   /api/demandes`             : crÃ©ation (AGRICULTEUR) ;
- *   - `PUT    /api/demandes/{id}`        : modification avant dÃ©marrage ;
+ *   - `POST   /api/demandes`             : création (AGRICULTEUR) ;
+ *   - `PUT    /api/demandes/{id}`        : modification avant démarrage ;
  *   - `PUT    /api/demandes/{id}/annuler|planifier|demarrer|terminer` :
- *     transitions, refusÃ©es aprÃ¨s dÃ©marrage (409 cÃ´tÃ© backend).
+ *     transitions, refusées après démarrage (409 côté backend).
  */
 
 const TRANSITIONS: Record<string, { statut: Recolte['statut']; action: 'MODIFIER' | 'ANNULER' | 'DEMARRER' | 'TERMINER' }> = {
@@ -91,7 +91,7 @@ export const recoltesHandlers = [
     if (index === -1) return erreur(404, 'Demande introuvable');
 
     if (!peutDemandeRecolte(toutes[index], 'MODIFIER')) {
-      return erreur(409, 'Modification interdite : la collecte est dÃ©marrÃ©e ou terminÃ©e');
+      return erreur(409, 'Modification interdite : la collecte est démarrée ou terminée');
     }
     const miseAJour = { ...toutes[index] };
     if (body.type !== undefined) miseAJour.type = body.type as Recolte['type'];
@@ -114,7 +114,7 @@ export const recoltesHandlers = [
 
     if (!peutDemandeRecolte(toutes[index], cible.action)) {
       if (transition === 'annuler' || transition === 'planifier') {
-        return erreur(409, 'Interdit : la collecte est dÃ©marrÃ©e ou terminÃ©e');
+        return erreur(409, 'Interdit : la collecte est démarrée ou terminée');
       }
       return erreur(400, `Transition ${transition} impossible depuis ${toutes[index].statut}`);
     }

@@ -3,7 +3,7 @@ import type { ApiError } from '@/types/common';
 import type { Ressource } from '@/types/ressource';
 import { CLEFS, ecrire, lire } from './store';
 
-/** Jeu de dÃ©monstration pour les ressources. */
+/** Jeu de démonstration pour les ressources. */
 const RESSOURCES: Ressource[] = [
   {
     id: 'res-1',
@@ -16,7 +16,7 @@ const RESSOURCES: Ressource[] = [
   },
   {
     id: 'res-2',
-    nom: 'Benne agricole 12 mÂ³',
+    nom: 'Benne agricole 12 m³',
     categorie: 'BENNE',
     etat: 'OPERATIONNELLE',
     disponible: true,
@@ -25,7 +25,7 @@ const RESSOURCES: Ressource[] = [
   },
   {
     id: 'res-3',
-    nom: 'Ouvrier agricole nÂ°1',
+    nom: 'Ouvrier agricole n°1',
     categorie: 'OUVRIER',
     etat: 'EN_MAINTENANCE',
     disponible: false,

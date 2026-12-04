@@ -11,11 +11,11 @@ import { Badge } from '@/components/ui/Badge';
 /**
  * Page Carte interactive (M8).
  *
- * - Bascule automatique public/privÃ© selon rÃ´le
- * - Filtres date (dÃ©but/fin) â†’ query string ISO UTC
- * - Markers dynamiques avec popups HTML diffÃ©renciÃ©es
- * - Loading overlay + erreur + Ã©tat vide
- * - Sans token Mapbox â†’ affichage grisÃ© + warning console (pas de crash)
+ * - Bascule automatique public/privé selon rôle
+ * - Filtres date (début/fin) â†’ query string ISO UTC
+ * - Markers dynamiques avec popups HTML différenciées
+ * - Loading overlay + erreur + état vide
+ * - Sans token Mapbox â†’ affichage grisé + warning console (pas de crash)
  */
 export function CartePage() {
   const peutLirePrive = useRoleAccess(['ADMIN', 'RESPONSABLE_COLLECTE', 'AGRICULTEUR']);
@@ -58,14 +58,14 @@ export function CartePage() {
             )}
           </h1>
           <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
-            PÃ©riode : annÃ©e en cours
+            Période : année en cours
           </p>
         </div>
 
         <Card className="h-[calc(100vh-220px)] flex flex-col">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center justify-between">
-              <span>{estPublic ? 'Vergers publics' : 'Vergers (privÃ©)'} â€” {vergers.length} rÃ©sultat(s)</span>
+              <span>{estPublic ? 'Vergers publics' : 'Vergers (privé)'} — {vergers.length} résultat(s)</span>
               {estPublic && <MapPin className="w-4 h-4" style={{ color: 'var(--color-muted)' }} aria-hidden="true" />}
             </CardTitle>
           </CardHeader>
@@ -79,7 +79,7 @@ export function CartePage() {
               <div className="absolute inset-0 flex items-center justify-center p-4" style={{ background: 'rgba(255,255,255,0.9)', zIndex: 10, color: 'var(--color-error)' }}>
                 Erreur de chargement : {errPrivee instanceof Error ? errPrivee.message : 'Inconnue'}
                 <Button variant="outline" className="ml-3" size="sm" onClick={reessayer}>
-                  RÃ©essayer
+                  Réessayer
                 </Button>
               </div>
             )}
