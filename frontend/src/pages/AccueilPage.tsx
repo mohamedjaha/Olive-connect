@@ -77,15 +77,17 @@ function useCompteurTolerant<T>(
   });
 }
 
-/** Santé du backend, via /actuator (hors préfixe /api). */
+/** Santé du backend, via /actuator (hors préfixe /api) : fetch direct. */
 function useSanteBackend() {
   return useQuery({
     queryKey: ['sante-backend'],
     queryFn: async () => {
-      const reponse = await clientHttp.get<{ status: string }>('/actuator/health', {
-        baseURL: '/',
-      });
-      return reponse.status === 'UP';
+      // `clientHttp` préfixe tout par /api : `/api/actuator/health` n'existe pas.
+      // On appelle donc /actuator/health à la racine avec fetch directement.
+      const reponse = await fetch('/actuator/health');
+      if (!reponse.ok) return false;
+      const corps = (await reponse.json()) as { status?: string };
+      return corps.status === 'UP';
     },
     retry: false,
     refetchInterval: 60_000,
