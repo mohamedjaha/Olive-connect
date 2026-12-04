@@ -53,9 +53,14 @@ jobs:
             ${{ env.FRONTEND_IMAGE }}:latest
           # Secrets de build : jamais en clair dans le dépôt, lus depuis les
           # secrets du dépôt (Settings → Secrets → Actions).
+          # Secrets et mode du build : secrets de dépôt (client id Google,
+          # token Mapbox) + variables de dépôt (mode mock/oidc). Jamais en
+          # clair dans le dépôt.
           build-args: |
             VITE_GOOGLE_CLIENT_ID=${{ secrets.VITE_GOOGLE_CLIENT_ID }}
             VITE_MAPBOX_TOKEN=${{ secrets.VITE_MAPBOX_TOKEN }}
+            VITE_AUTH_MODE=${{ vars.VITE_AUTH_MODE || 'oidc' }}
+            VITE_ENABLE_MOCKS=${{ vars.VITE_ENABLE_MOCKS || 'false' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
