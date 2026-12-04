@@ -55,6 +55,10 @@ services:
     # Port interne uniquement : nginx est la seule porte d'entrée.
     expose:
       - "8081"
+    volumes:
+      # Données de référence pour l'import M9 (lecture seule).
+      # Le service lit ../data/seed => /data/seed dans le conteneur (/app).
+      - ./data/seed:/data/seed:ro
 
   # ---------- Supervision (J3) ----------
   jaeger:
