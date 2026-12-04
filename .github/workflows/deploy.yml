@@ -51,6 +51,11 @@ jobs:
           tags: |
             ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
             ${{ env.FRONTEND_IMAGE }}:latest
+          # Secrets de build : jamais en clair dans le dépôt, lus depuis les
+          # secrets du dépôt (Settings → Secrets → Actions).
+          build-args: |
+            VITE_GOOGLE_CLIENT_ID=${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+            VITE_MAPBOX_TOKEN=${{ secrets.VITE_MAPBOX_TOKEN }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
