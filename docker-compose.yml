@@ -46,7 +46,7 @@ services:
       # Supervision (J3) : traces Zipkin vers Jaeger.
       ZIPKIN_ENDPOINT: ${ZIPKIN_ENDPOINT:-http://jaeger:9411/api/v2/spans}
       # CORS : origine du site déployé + origines de dev.
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://oliveconnect-fedi.swedencentral.cloudapp.azure.com,http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://oliveconnect.cloud,https://www.oliveconnect.cloud,https://oliveconnect-fedi.swedencentral.cloudapp.azure.com,http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173}
     depends_on:
       mongo:
         condition: service_healthy
