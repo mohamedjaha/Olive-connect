@@ -94,6 +94,7 @@ export const LIBELLE_STATUT_RESSOURCE: Record<StatutRessource, string> = {
 export const LIBELLE_STATUT_RECEPTION: Record<StatutReception, string> = {
   EN_ATTENTE: 'En attente',
   CONFIRMEE: 'Confirmée',
+  ANNULEE: 'Annulée',
 };
 
 export const LIBELLE_QUALITE_OLIVE: Record<QualiteOlive, string> = {

@@ -22,12 +22,11 @@ import type { Recolte, RecolteCreate } from '@/types/recolte';
 
 const STATUT_OPTIONS = [
   { value: '', label: 'Tous les statuts' },
-  { value: 'EN_ATTENTE', label: 'En attente' },
+  { value: 'NOUVELLE', label: 'Nouvelle' },
   { value: 'PLANIFIEE', label: 'Planifiée' },
   { value: 'EN_COURS', label: 'En cours' },
   { value: 'TERMINEE', label: 'Terminée' },
   { value: 'ANNULEE', label: 'Annulée' },
-  { value: 'RECUE', label: 'Reçue' },
 ];
 
 const TYPE_OPTIONS = [
