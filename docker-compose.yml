@@ -56,7 +56,7 @@ services:
 
   # ---------- Supervision (J3) ----------
   jaeger:
-    image: ghcr.io/jaegertracing/all-in-one:1.62.0
+    image: jaegertracing/all-in-one:1.62.0
     container_name: oliveconnect-jaeger
     restart: unless-stopped
     environment:
