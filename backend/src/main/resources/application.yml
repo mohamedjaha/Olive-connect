@@ -36,6 +36,13 @@ management:
     export:
       prometheus:
         enabled: true
+  # Traces -> Jaeger via le protocole Zipkin (port 9411).
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_ENDPOINT:http://jaeger:9411/api/v2/spans}
+  tracing:
+    sampling:
+      probability: 1.0
 
 # Swagger/OpenAPI
 springdoc:

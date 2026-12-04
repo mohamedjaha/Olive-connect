@@ -1,0 +1,9 @@
+# OliveConnect — fournisseur de dashboards Grafana (rôle A — Infra)
+apiVersion: 1
+
+providers:
+  - name: oliveconnect
+    folder: OliveConnect
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards
