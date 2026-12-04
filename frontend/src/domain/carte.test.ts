@@ -3,6 +3,7 @@ import {
   formaterKgHa,
   formaterIndication,
   filtresVersApi,
+  periodeCarte,
   apiVersDateLocale,
   popupPrive,
   popupPublic,
@@ -104,6 +105,35 @@ describe('filtresVersApi', () => {
   it('gère valeurs manquantes', () => {
     expect(filtresVersApi(undefined, undefined)).toEqual({});
     expect(filtresVersApi(new Date('2025-01-01'), undefined)).toEqual({ debut: '2025-01-01T00:00:00.000Z' });
+  });
+});
+
+describe('periodeCarte (contrat CarteService.periode)', () => {
+  it('aucune date : pas de filtre', () => {
+    expect(periodeCarte()).toEqual({});
+  });
+
+  it('une seule date : erreur, jamais de 400 du backend', () => {
+    expect(periodeCarte('2025-06-15', undefined)).toHaveProperty('erreur');
+    expect(periodeCarte(undefined, '2025-06-15')).toHaveProperty('erreur');
+  });
+
+  it('meme jour : valide (fin etendue a la fin de journee)', () => {
+    const res = periodeCarte('2025-06-15', '2025-06-15');
+    expect(res.erreur).toBeUndefined();
+    expect(res.debut).toBe('2025-06-15T00:00:00.000Z');
+    expect(res.fin).toBe('2025-06-15T23:59:59.999Z');
+  });
+
+  it('debut apres fin : erreur', () => {
+    expect(periodeCarte('2025-07-01', '2025-06-15')).toHaveProperty('erreur');
+  });
+
+  it('periode valide : ISO UTC complet', () => {
+    const res = periodeCarte('2025-06-01', '2025-06-30');
+    expect(res.erreur).toBeUndefined();
+    expect(res.debut).toBe('2025-06-01T00:00:00.000Z');
+    expect(res.fin).toBe('2025-06-30T23:59:59.999Z');
   });
 });
 

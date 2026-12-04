@@ -62,6 +62,28 @@ export function filtresVersApi(debut?: Date | null, fin?: Date | null): { debut?
   };
 }
 
+export type PeriodeCarte = { debut?: string; fin?: string; erreur?: string };
+
+/**
+ * Valide la période du filtre carte, comme le backend (`CarteService.periode`) :
+ * les deux dates vont ensemble, et « debut < fin » strict. Les dates du
+ * formulaire sont des jours (YYYY-MM-DD) : la fin est étendue à 23:59:59.999Z
+ * pour qu'une même journée soit une période valide.
+ */
+export function periodeCarte(debut?: string, fin?: string): PeriodeCarte {
+  if (!debut && !fin) return {};
+  if (!debut || !fin) return { erreur: 'Indiquer les deux dates (début et fin).' };
+  const d = new Date(`${debut}T00:00:00Z`);
+  const f = new Date(`${fin}T23:59:59.999Z`);
+  if (Number.isNaN(d.getTime()) || Number.isNaN(f.getTime())) {
+    return { erreur: 'Dates invalides.' };
+  }
+  if (d.getTime() >= f.getTime()) {
+    return { erreur: 'La date de début doit précéder la date de fin.' };
+  }
+  return { debut: d.toISOString(), fin: f.toISOString() };
+}
+
 /** Convertit ISO UTC → Date locale pour l'affichage dans <input type="date">. */
 export function apiVersDateLocale(iso?: string | null): string {
   if (!iso) return '';
