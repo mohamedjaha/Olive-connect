@@ -45,6 +45,8 @@ services:
       MONGODB_URI: mongodb://mongo:27017/oliveconnect
       # Supervision (J3) : traces Zipkin vers Jaeger.
       ZIPKIN_ENDPOINT: ${ZIPKIN_ENDPOINT:-http://jaeger:9411/api/v2/spans}
+      # Diagnostic temporaire : traces de securite completes (a retirer).
+      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY: TRACE
     depends_on:
       mongo:
         condition: service_healthy
