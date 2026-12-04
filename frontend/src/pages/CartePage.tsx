@@ -59,7 +59,7 @@ export function CartePage() {
 
   const debutLocale = apiVersDateLocale(filtres.debut);
   const finLocale = apiVersDateLocale(filtres.fin);
-  const periodeIncomplete = (debut && !fin) || (!debut && fin);
+  const periodeIncomplete = Boolean((debut && !fin) || (!debut && fin));
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--color-paper)' }}>
