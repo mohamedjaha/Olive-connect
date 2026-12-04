@@ -1,0 +1,8 @@
+# OliveConnect — tâches planifiées sur la VM (rôle A — Infra)
+# Installation : sudo cp scripts/cron-oliveconnect /etc/cron.d/oliveconnect
+#                sudo chmod 644 /etc/cron.d/oliveconnect
+#
+# Sauvegarde chaque soir à 21:30 UTC (22:30 Tunisie), AVANT l'arrêt
+# automatique de la VM à 22:00 UTC (23:00 Tunisie).
+
+30 21 * * * root /opt/oliveconnect/scripts/sauvegarde.sh >> /var/log/oliveconnect-sauvegarde.log 2>&1
