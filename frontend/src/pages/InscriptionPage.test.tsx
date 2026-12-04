@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { InscriptionPage } from './InscriptionPage';
 import { SessionProvider } from '@/auth/SessionContext';
@@ -44,14 +45,16 @@ const SESSION_INCOMPLETE: Session = {
 
 function monter(session: Session | null) {
   return render(
-    <SessionProvider adapter={new FauxAdapter(session)}>
-      <MemoryRouter initialEntries={['/inscription']}>
-        <Routes>
-          <Route path="/inscription" element={<InscriptionPage />} />
-          <Route path="/en-attente" element={<p>Compte en attente</p>} />
-        </Routes>
-      </MemoryRouter>
-    </SessionProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <SessionProvider adapter={new FauxAdapter(session)}>
+        <MemoryRouter initialEntries={['/inscription']}>
+          <Routes>
+            <Route path="/inscription" element={<InscriptionPage />} />
+            <Route path="/en-attente" element={<p>Compte en attente</p>} />
+          </Routes>
+        </MemoryRouter>
+      </SessionProvider>
+    </QueryClientProvider>,
   );
 }
 

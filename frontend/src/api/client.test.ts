@@ -72,6 +72,42 @@ describe('intercepteur de réponse', () => {
     desabonner();
   });
 
+  it('notifie TOUS les abonnés (audit C2 : aucun n\'écrase l\'autre)', async () => {
+    const cache = vi.fn();
+    const session = vi.fn();
+    const desabonnerCache = surExpirationSession(cache);
+    const desabonnerSession = surExpirationSession(session);
+
+    await expect(clientHttp.get('/prive')).rejects.toBeInstanceOf(ErreurApi);
+    expect(cache).toHaveBeenCalledTimes(1);
+    expect(session).toHaveBeenCalledTimes(1);
+
+    // Désabonnement sélectif : le second reçoit encore les notifications.
+    desabonnerCache();
+    definirJeton('jeton-de-reprise');
+    await expect(clientHttp.get('/prive')).rejects.toBeInstanceOf(ErreurApi);
+    expect(cache).toHaveBeenCalledTimes(1);
+    expect(session).toHaveBeenCalledTimes(2);
+
+    desabonnerSession();
+  });
+
+  it('retourne une ErreurApi propre quand le serveur ne répond pas (timeout)', async () => {
+    server.use(
+      http.get('/api/lent', async () => {
+        await new Promise(() => {}); // ne répond jamais
+      }),
+    );
+    try {
+      await clientHttp.get('/lent');
+      expect.unreachable();
+    } catch (erreur) {
+      expect(erreur).toBeInstanceOf(ErreurApi);
+      expect((erreur as ErreurApi).statut).toBe(0);
+      expect((erreur as ErreurApi).message).toContain('pas répondu');
+    }
+  }, 20_000);
+
   it('bloque les requêtes suivantes après un 401 jusqu’à un nouveau jeton', async () => {
     await expect(clientHttp.get('/prive')).rejects.toBeInstanceOf(ErreurApi);
     await expect(clientHttp.get('/ping')).rejects.toHaveProperty('statut', 401);

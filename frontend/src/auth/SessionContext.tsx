@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   createSessionAdapter,
   type IdentifiantsConnexion,
@@ -52,6 +53,19 @@ export function SessionProvider({ children, adapter: adapterImpose }: SessionPro
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const adapter = adapterImpose ?? getAdapter();
+  const queryClient = useQueryClient();
+
+  // Audit C2 : le cache React Query ne doit jamais survivre à un changement
+  // d'identité. On vide dès que l'email connecté change (connexion, changement
+  // de compte Google, déconnexion -> null).
+  const emailPrecedent = useRef<string | null>(null);
+  useEffect(() => {
+    const email = session?.user?.email ?? null;
+    if (email !== emailPrecedent.current) {
+      emailPrecedent.current = email;
+      queryClient.clear();
+    }
+  }, [session?.user?.email, queryClient]);
 
   useEffect(() => {
     let mounted = true;
@@ -92,8 +106,8 @@ export function SessionProvider({ children, adapter: adapterImpose }: SessionPro
   }, [session?.accessToken, session?.user?.email, session?.user?.roles, adapter.mode]);
 
   // Un 401 côté API : deconnecte puis redirige vers la connexion. Le cache
-  // React Query est vide par le branchement global de main.tsx (qui detient
-  // le QueryClient), et le client HTTP a deja jete le jeton.
+  // React Query est vide par le branchement de main.tsx (401) et par les
+  // effets ci-dessus (changement d'identité, logout).
   useEffect(
     () =>
       surExpirationSession(() => {
@@ -123,6 +137,8 @@ export function SessionProvider({ children, adapter: adapterImpose }: SessionPro
 
   const logout = async () => {
     await adapter.logout();
+    // Le cache ne doit jamais contenir de données d'un compte déconnecté.
+    queryClient.clear();
   };
 
   const rafraichirProfil = async () => {
