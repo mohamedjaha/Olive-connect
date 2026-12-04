@@ -7,7 +7,7 @@
  * la qualité et la date.
  */
 
-export type StatutReception = 'EN_ATTENTE' | 'CONFIRMEE';
+export type StatutReception = 'EN_ATTENTE' | 'CONFIRMEE' | 'ANNULEE';
 
 /** Qualité des olives constatée à la réception (enum backend `QualiteOlive`). */
 export type QualiteOlive = 'BONNE' | 'MOYENNE' | 'MAUVAISE';

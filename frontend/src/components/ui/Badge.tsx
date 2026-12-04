@@ -101,6 +101,7 @@ export const VARIANTE_STATUT_AFFECTATION: Record<StatutAffectation, BadgeVariant
 export const VARIANTE_STATUT_RECEPTION: Record<StatutReception, BadgeVariant> = {
   EN_ATTENTE: 'accent',
   CONFIRMEE: 'green',
+  ANNULEE: 'error',
 };
 
 export const VARIANTE_QUALITE_OLIVE: Record<QualiteOlive, BadgeVariant> = {
