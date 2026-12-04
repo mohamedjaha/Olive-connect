@@ -36,6 +36,14 @@ management:
     export:
       prometheus:
         enabled: true
+  # Traces OTLP -> Jaeger (conteneur `jaeger` du compose).
+  otlp:
+    tracing:
+      endpoint: ${OTLP_ENDPOINT:http://jaeger:4318/v1/traces}
+      export: enabled
+  tracing:
+    sampling:
+      probability: 1.0
 
 # Swagger/OpenAPI
 springdoc:

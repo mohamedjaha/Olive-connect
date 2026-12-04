@@ -51,6 +51,54 @@ services:
     # Port interne uniquement : nginx est la seule porte d'entrée.
     expose:
       - "8081"
+    # Supervision (J3) : métriques Prometheus, traces OTLP vers Jaeger.
+    environment:
+      OTLP_ENDPOINT: ${OTLP_ENDPOINT:-http://jaeger:4318/v1/traces}
+
+  # ---------- Supervision (J3) ----------
+  jaeger:
+    image: jaegertracing/all-in-one:1.62
+    container_name: oliveconnect-jaeger
+    restart: unless-stopped
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    networks:
+      - web
+    # UI 16686 publiée UNIQUEMENT sur la boucle locale de la VM (tunnel SSH).
+    ports:
+      - "127.0.0.1:16686:16686"
+    # Port interne : le backend envoie ses traces via OTLP.
+    expose:
+      - "4318"
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: oliveconnect-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks:
+      - web
+    expose:
+      - "9090"
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: oliveconnect-grafana
+    restart: unless-stopped
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Admin"
+      GF_USERS_DEFAULT_THEME: "light"
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+    networks:
+      - web
+    # UI 3000 publiée UNIQUEMENT sur la boucle locale de la VM (tunnel SSH).
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
 
   nginx:
     image: ghcr.io/mohamedjaha/olive-connect/frontend:${IMAGE_TAG:-latest}
