@@ -43,6 +43,8 @@ services:
       # Contrat : la variable lue par application.yml est MONGODB_URI,
       # le port interne du backend est 8081.
       MONGODB_URI: mongodb://mongo:27017/oliveconnect
+      # Supervision (J3) : traces OTLP vers Jaeger.
+      OTLP_ENDPOINT: ${OTLP_ENDPOINT:-http://jaeger:4318/v1/traces}
     depends_on:
       mongo:
         condition: service_healthy
@@ -51,9 +53,6 @@ services:
     # Port interne uniquement : nginx est la seule porte d'entrée.
     expose:
       - "8081"
-    # Supervision (J3) : métriques Prometheus, traces OTLP vers Jaeger.
-    environment:
-      OTLP_ENDPOINT: ${OTLP_ENDPOINT:-http://jaeger:4318/v1/traces}
 
   # ---------- Supervision (J3) ----------
   jaeger:
