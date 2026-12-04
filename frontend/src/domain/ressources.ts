@@ -11,7 +11,7 @@ export const LIBELLE_CATEGORIE_RESSOURCE: Record<CategorieRessource, string> = {
 };
 
 export const LIBELLE_ETAT_RESSOURCE: Record<EtatRessource, string> = {
-  DISPONIBLE: 'Disponible',
-  INDISPONIBLE: 'Indisponible',
-  EN_PANNE: 'En panne',
+  OPERATIONNELLE: 'Opérationnelle',
+  EN_MAINTENANCE: 'En maintenance',
+  HORS_SERVICE: 'Hors service',
 };

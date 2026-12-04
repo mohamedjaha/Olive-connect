@@ -54,7 +54,7 @@ export function ressourceDisponible(
   creneau: Creneau,
   options: OptionsDisponibilite = {},
 ): boolean {
-  if (ressource.etat === 'EN_PANNE' || ressource.etat === 'INDISPONIBLE') return false;
+  if (ressource.etat === 'EN_MAINTENANCE' || ressource.etat === 'HORS_SERVICE') return false;
 
   return !affectations.some(
     (affectation) =>

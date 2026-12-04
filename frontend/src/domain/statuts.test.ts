@@ -12,12 +12,11 @@ import type { StatutRecolte, StatutTournee, StatutAlerte } from '@/types/common'
 describe('domain/statuts', () => {
   describe('DemandeRecolte', () => {
     const statuts: StatutRecolte[] = [
-      'EN_ATTENTE',
+      'NOUVELLE',
       'PLANIFIEE',
       'EN_COURS',
       'TERMINEE',
       'ANNULEE',
-      'RECUE',
     ];
 
     it.each(statuts)('actionsDemandeRecolte(%s) renvoie un tableau', (statut) => {
@@ -25,8 +24,8 @@ describe('domain/statuts', () => {
       expect(Array.isArray(actions)).toBe(true);
     });
 
-    it('EN_ATTENTE : peut MODIFIER et ANNULER', () => {
-      const d = { statut: 'EN_ATTENTE' as StatutRecolte };
+    it('NOUVELLE : peut MODIFIER et ANNULER', () => {
+      const d = { statut: 'NOUVELLE' as StatutRecolte };
       expect(peutDemandeRecolte(d, 'MODIFIER')).toBe(true);
       expect(peutDemandeRecolte(d, 'ANNULER')).toBe(true);
       expect(peutDemandeRecolte(d, 'DEMARRER')).toBe(false);
@@ -61,8 +60,8 @@ describe('domain/statuts', () => {
       expect(peutDemandeRecolte(d, 'ANNULER')).toBe(false);
     });
 
-    it('TERMINEE, ANNULEE, RECUE : aucune action', () => {
-      ['TERMINEE', 'ANNULEE', 'RECUE'].forEach((s) => {
+    it('TERMINEE, ANNULEE : aucune action', () => {
+      ['TERMINEE', 'ANNULEE'].forEach((s) => {
         const d = { statut: s as StatutRecolte };
         expect(actionsDemandeRecolte(d)).toEqual([]);
       });

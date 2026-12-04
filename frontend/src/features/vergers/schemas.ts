@@ -6,14 +6,14 @@ export const coordonneesSchema = z.object({
 });
 
 const TYPE_OLIVE_VALUES = { CHETOUI: 'CHETOUI', CHEMLELI: 'CHEMLELI', PANCHU: 'PANCHU', ARBEQUINE: 'ARBEQUINE', AUTRE: 'AUTRE' } as const;
-const MATURITE_VALUES = { VERTE: 'VERTE', MI_MATURE: 'MI_MATURE', MATURE: 'MATURE', SURMATURE: 'SURMATURE' } as const;
 
 export const vergerCreateSchema = z.object({
   nom: z.string().min(2, 'Nom trop court').max(100),
   superficie: z.number().positive('Superficie doit être positive').max(1000),
   typeOlive: z.enum(TYPE_OLIVE_VALUES),
   localisation: coordonneesSchema,
-  maturite: z.enum(MATURITE_VALUES).optional(),
+  // Maturité en pourcentage, facultative (null = non renseignée, comme le backend).
+  maturite: z.number().min(0, 'Maturité entre 0 et 100').max(100, 'Maturité entre 0 et 100').nullable().optional(),
 });
 
 export const vergerUpdateSchema = vergerCreateSchema.partial();

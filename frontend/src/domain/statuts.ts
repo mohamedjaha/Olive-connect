@@ -15,12 +15,11 @@ export type ActionTournee = 'MODIFIER' | 'DEMARRER' | 'TERMINER' | 'ANNULER';
 export type ActionAlerte = 'PRENDRE_EN_CHARGE' | 'TRAITER';
 
 const ACTIONS_DEMANDE_RECOLTE: Record<StatutRecolte, readonly ActionDemandeRecolte[]> = {
-  EN_ATTENTE: ['MODIFIER', 'ANNULER'],
+  NOUVELLE: ['MODIFIER', 'ANNULER'],
   PLANIFIEE: ['MODIFIER', 'ANNULER', 'DEMARRER'],
   EN_COURS: ['TERMINER'],
   TERMINEE: [],
   ANNULEE: [],
-  RECUE: [],
 };
 
 const ACTIONS_TOURNEE: Record<StatutTournee, readonly ActionTournee[]> = {

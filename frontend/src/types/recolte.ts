@@ -1,28 +1,23 @@
 import type { PaginatedResponse, ApiError } from './common';
-import type { StatutTournee } from './tournee';
 
 export type TypeRecolte = 'PLANIFIEE' | 'URGENTE';
 
-export type StatutRecolte = 'EN_ATTENTE' | 'PLANIFIEE' | 'EN_COURS' | 'TERMINEE' | 'ANNULEE' | 'RECUE';
+/** Aligné sur `StatutDemande` du backend : pas d'EN_ATTENTE ni de RECUE. */
+export type StatutRecolte = 'NOUVELLE' | 'PLANIFIEE' | 'EN_COURS' | 'TERMINEE' | 'ANNULEE';
 
+/**
+ * Demande de récolte, alignée sur `DemandeRecolteResponse` : la liste du
+ * backend ne porte ni tournée, ni quantités, ni dates de cycle de vie.
+ */
 export interface Recolte {
   id: string;
   vergerId: string;
   agriculteurId: string;
   type: TypeRecolte;
   dateSouhaitee: string;
-  datePlanifiee?: string;
-  dateDebut?: string;
-  dateFin?: string;
   motif?: string;
-  quantitePrevue?: number;
-  quantiteReelle?: number;
   statut: StatutRecolte;
-  tourneeId?: string;
-  /** Champ de lecture : statut de la tournée rattachée, renseigné par l'API. */
-  tourneeStatut?: StatutTournee;
   dateCreation: string;
-  dateMaj: string;
 }
 
 export interface RecolteCreate {
@@ -37,14 +32,11 @@ export interface RecolteUpdate {
   type?: TypeRecolte;
   dateSouhaitee?: string;
   motif?: string;
-  quantitePrevue?: number;
 }
 
+/** Transition backend `PUT /demandes/{id}/planifier` : une demande à la fois. */
 export interface RecoltePlanification {
-  recolteIds: string[];
-  dateDebut: string;
-  dateFin: string;
-  chefEquipeId: string;
+  recolteId: string;
 }
 
 export type { PaginatedResponse, ApiError };

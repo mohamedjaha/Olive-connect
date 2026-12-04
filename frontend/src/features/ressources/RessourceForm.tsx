@@ -24,9 +24,9 @@ const CATEGORIE_OPTIONS = [
 ];
 
 const ETAT_OPTIONS = [
-  { value: 'DISPONIBLE', label: 'Disponible' },
-  { value: 'INDISPONIBLE', label: 'Indisponible' },
-  { value: 'EN_PANNE', label: 'En panne' },
+  { value: 'OPERATIONNELLE', label: 'Opérationnelle' },
+  { value: 'EN_MAINTENANCE', label: 'En maintenance' },
+  { value: 'HORS_SERVICE', label: 'Hors service' },
 ];
 
 export function RessourceForm({ ressource, onSubmit, isLoading, onAnnuler }: Props) {
@@ -35,7 +35,7 @@ export function RessourceForm({ ressource, onSubmit, isLoading, onAnnuler }: Pro
     defaultValues: {
       nom: ressource?.nom ?? '',
       categorie: ressource?.categorie ?? 'OUVRIER',
-      etat: ressource?.etat ?? 'DISPONIBLE',
+      etat: ressource?.etat ?? 'OPERATIONNELLE',
       indisponibilites: (ressource?.indisponibilites ?? []).map((c) => ({
         debut: c.debut,
         fin: c.fin,

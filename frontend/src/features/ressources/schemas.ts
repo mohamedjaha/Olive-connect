@@ -14,7 +14,7 @@ const creneauSchema = z
 export const ressourceSchema = z.object({
   nom: z.string().min(2, 'Nom trop court (min 2 caractères)'),
   categorie: z.enum(['OUVRIER', 'TRACTEUR', 'BENNE', 'MATERIEL']),
-  etat: z.enum(['DISPONIBLE', 'INDISPONIBLE', 'EN_PANNE']),
+  etat: z.enum(['OPERATIONNELLE', 'EN_MAINTENANCE', 'HORS_SERVICE']),
   indisponibilites: z.array(creneauSchema).optional(),
 });
 

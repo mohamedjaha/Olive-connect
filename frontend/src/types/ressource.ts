@@ -8,7 +8,8 @@
 
 export type CategorieRessource = 'OUVRIER' | 'TRACTEUR' | 'BENNE' | 'MATERIEL';
 
-export type EtatRessource = 'DISPONIBLE' | 'INDISPONIBLE' | 'EN_PANNE';
+/** Aligné sur `EtatRessource` du backend. */
+export type EtatRessource = 'OPERATIONNELLE' | 'EN_MAINTENANCE' | 'HORS_SERVICE';
 
 export interface Creneau {
   debut: string;

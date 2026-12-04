@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/Card';
 import { vergerCreateSchema, vergerUpdateSchema, type VergerCreateForm, type VergerUpdateForm } from './schemas';
-import { LIBELLE_TYPE_OLIVE, LIBELLE_MATURITE } from '@/domain/libelles';
+import { LIBELLE_TYPE_OLIVE } from '@/domain/libelles';
 import { Crosshair, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -19,7 +19,6 @@ interface VergerFormProps {
 }
 
 const TYPE_OLIVE_OPTIONS = Object.entries(LIBELLE_TYPE_OLIVE).map(([value, label]) => ({ value, label }));
-const MATURITE_OPTIONS = Object.entries(LIBELLE_MATURITE).map(([value, label]) => ({ value, label }));
 
 export function VergerForm({ defaultValues, onSubmit, isLoading, mode, onAnnuler }: VergerFormProps) {
   const schema = mode === 'create' ? vergerCreateSchema : vergerUpdateSchema;
@@ -38,7 +37,7 @@ export function VergerForm({ defaultValues, onSubmit, isLoading, mode, onAnnuler
       superficie: undefined,
       typeOlive: 'CHETOUI',
       localisation: { latitude: 34.7406, longitude: 10.7603 },
-      maturite: 'VERTE',
+      maturite: null,
       ...defaultValues,
     },
   });
@@ -168,13 +167,27 @@ export function VergerForm({ defaultValues, onSubmit, isLoading, mode, onAnnuler
             </div>
           </div>
 
-          <Select
-            label="Maturité"
-            options={MATURITE_OPTIONS}
-            placeholder="Sélectionner"
-            error={errors.maturite?.message}
-            {...register('maturite')}
-          />
+          <label
+            className="block text-sm font-medium"
+            style={{ color: 'var(--color-ink)' }}
+          >
+            Maturité (% — facultatif)
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              placeholder="Ex : 80"
+              {...register('maturite', { setValueAs: (v) => (v === '' || v === null ? null : Number(v)) })}
+              className="mt-1 w-full rounded-lg px-3 py-2"
+              style={{ border: '1px solid', borderColor: 'var(--color-rule)', background: 'var(--color-paper-3)' }}
+            />
+            {errors.maturite?.message && (
+              <span className="text-xs" style={{ color: 'var(--color-error)' }}>
+                {errors.maturite.message}
+              </span>
+            )}
+          </label>
 
           <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
             * Champs obligatoires. La géolocalisation automatique sera proposée sur mobile.

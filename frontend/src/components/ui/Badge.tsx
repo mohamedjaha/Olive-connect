@@ -1,6 +1,6 @@
 import type { HTMLAttributes } from 'react';
 import { forwardRef } from 'react';
-import type { Maturite, StatutVerger } from '@/types/verger';
+import type { StatutVerger } from '@/types/verger';
 import type { StatutRecolte } from '@/types/recolte';
 import type { CategorieAlerte, StatutAlerte } from '@/types/alerte';
 import type {
@@ -51,27 +51,18 @@ Badge.displayName = 'Badge';
  * Les libellés vivent dans `domain/libelles.ts`.
  */
 export const VARIANTE_STATUT_VERGER: Record<StatutVerger, BadgeVariant> = {
-  EN_ATTENTE: 'muted',
-  PLANIFIE: 'accent',
-  EN_COURS: 'accent',
-  TERMINE: 'green',
-  ANNULE: 'error',
-};
-
-export const VARIANTE_MATURITE: Record<Maturite, BadgeVariant> = {
-  VERTE: 'muted',
-  MI_MATURE: 'accent',
-  MATURE: 'green',
-  SURMATURE: 'error',
+  DISPONIBLE: 'green',
+  COLLECTE_PLANIFIEE: 'accent',
+  EN_COLLECTE: 'accent',
+  RECOLTE: 'green',
 };
 
 export const VARIANTE_STATUT_RECOLTE: Record<StatutRecolte, BadgeVariant> = {
-  EN_ATTENTE: 'muted',
+  NOUVELLE: 'muted',
   PLANIFIEE: 'accent',
   EN_COURS: 'accent',
   TERMINEE: 'green',
   ANNULEE: 'error',
-  RECUE: 'green',
 };
 
 export const VARIANTE_STATUT_ALERTE: Record<StatutAlerte, BadgeVariant> = {

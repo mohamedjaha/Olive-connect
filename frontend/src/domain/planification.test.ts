@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+﻿import { describe, it, expect } from 'vitest';
 import {
   creneauValide,
   chevauche,
@@ -11,15 +11,15 @@ import type { Verger as VergerType } from '@/types/verger';
 
 describe('domain/planification', () => {
   describe('creneauValide', () => {
-    it('retourne true pour un créneau valide (fin > début)', () => {
+    it('retourne true pour un crÃ©neau valide (fin > dÃ©but)', () => {
       expect(creneauValide({ dateDebut: '2025-11-20T08:00:00Z', dateFin: '2025-11-20T16:00:00Z' })).toBe(true);
     });
 
-    it('retourne false si fin === début', () => {
+    it('retourne false si fin === dÃ©but', () => {
       expect(creneauValide({ dateDebut: '2025-11-20T08:00:00Z', dateFin: '2025-11-20T08:00:00Z' })).toBe(false);
     });
 
-    it('retourne false si fin < début', () => {
+    it('retourne false si fin < dÃ©but', () => {
       expect(creneauValide({ dateDebut: '2025-11-20T16:00:00Z', dateFin: '2025-11-20T08:00:00Z' })).toBe(false);
     });
 
@@ -30,7 +30,7 @@ describe('domain/planification', () => {
   });
 
   describe('chevauche', () => {
-    it('retourne true si les créneaux se chevauchent', () => {
+    it('retourne true si les crÃ©neaux se chevauchent', () => {
       expect(
         chevauche(
           { dateDebut: '2025-11-20T08:00:00Z', dateFin: '2025-11-20T16:00:00Z' },
@@ -39,7 +39,7 @@ describe('domain/planification', () => {
       ).toBe(true);
     });
 
-    it('retourne true si un créneau contient l\'autre', () => {
+    it('retourne true si un crÃ©neau contient l\'autre', () => {
       expect(
         chevauche(
           { dateDebut: '2025-11-20T08:00:00Z', dateFin: '2025-11-20T20:00:00Z' },
@@ -48,7 +48,7 @@ describe('domain/planification', () => {
       ).toBe(true);
     });
 
-    it('retourne false si les créneaux se touchent seulement (finA === débutB)', () => {
+    it('retourne false si les crÃ©neaux se touchent seulement (finA === dÃ©butB)', () => {
       expect(
         chevauche(
           { dateDebut: '2025-11-20T08:00:00Z', dateFin: '2025-11-20T16:00:00Z' },
@@ -57,7 +57,7 @@ describe('domain/planification', () => {
       ).toBe(false);
     });
 
-    it('retourne false si les créneaux sont disjoints', () => {
+    it('retourne false si les crÃ©neaux sont disjoints', () => {
       expect(
         chevauche(
           { dateDebut: '2025-11-20T08:00:00Z', dateFin: '2025-11-20T12:00:00Z' },
@@ -81,7 +81,7 @@ describe('domain/planification', () => {
       id: 'r1',
       nom: 'Tracteur 1',
       categorie: 'TRACTEUR',
-      etat: 'DISPONIBLE',
+      etat: 'OPERATIONNELLE',
       disponible: true,
       version: 1,
       indisponibilites: [],
@@ -102,20 +102,20 @@ describe('domain/planification', () => {
       statut: 'TERMINEE',
     };
 
-    it('retourne false si etat EN_PANNE', () => {
+    it('retourne false si etat HORS_SERVICE', () => {
       expect(
         ressourceDisponible(
-          { ...ressource, etat: 'EN_PANNE' },
+          { ...ressource, etat: 'HORS_SERVICE' },
           [],
           { dateDebut: '2025-11-20T08:00:00Z', dateFin: '2025-11-20T16:00:00Z' },
         ),
       ).toBe(false);
     });
 
-    it('retourne false si etat INDISPONIBLE', () => {
+    it('retourne false si etat EN_MAINTENANCE', () => {
       expect(
         ressourceDisponible(
-          { ...ressource, etat: 'INDISPONIBLE' },
+          { ...ressource, etat: 'EN_MAINTENANCE' },
           [],
           { dateDebut: '2025-11-20T08:00:00Z', dateFin: '2025-11-20T16:00:00Z' },
         ),
@@ -168,7 +168,7 @@ describe('domain/planification', () => {
       ).toBe(true);
     });
 
-    it('ignore la tournée exclue via options.ignorerTourneeId', () => {
+    it('ignore la tournÃ©e exclue via options.ignorerTourneeId', () => {
       expect(
         ressourceDisponible(
           ressource,
@@ -182,9 +182,9 @@ describe('domain/planification', () => {
 
   describe('ressourcesAffectables', () => {
     const ressources: Ressource[] = [
-      { id: 'r1', nom: 'T1', categorie: 'TRACTEUR', etat: 'DISPONIBLE', disponible: true, version: 1, indisponibilites: [] },
-      { id: 'r2', nom: 'B1', categorie: 'BENNE', etat: 'DISPONIBLE', disponible: true, version: 1, indisponibilites: [] },
-      { id: 'r3', nom: 'O1', categorie: 'OUVRIER', etat: 'EN_PANNE', disponible: false, version: 1, indisponibilites: [] },
+      { id: 'r1', nom: 'T1', categorie: 'TRACTEUR', etat: 'OPERATIONNELLE', disponible: true, version: 1, indisponibilites: [] },
+      { id: 'r2', nom: 'B1', categorie: 'BENNE', etat: 'OPERATIONNELLE', disponible: true, version: 1, indisponibilites: [] },
+      { id: 'r3', nom: 'O1', categorie: 'OUVRIER', etat: 'HORS_SERVICE', disponible: false, version: 1, indisponibilites: [] },
     ];
 
     const affectations: Affectation[] = [
@@ -198,7 +198,7 @@ describe('domain/planification', () => {
       },
     ];
 
-    it('retourne les ressources libres sur le créneau', () => {
+    it('retourne les ressources libres sur le crÃ©neau', () => {
       const libres = ressourcesAffectables(
         ressources,
         affectations,
@@ -207,7 +207,7 @@ describe('domain/planification', () => {
       expect(libres.map((r) => r.id).sort()).toEqual(['r1', 'r2']);
     });
 
-    it('exclut les ressources en EN_PANNE', () => {
+    it('exclut les ressources en HORS_SERVICE', () => {
       const libres = ressourcesAffectables(
         ressources,
         [],
@@ -216,7 +216,7 @@ describe('domain/planification', () => {
       expect(libres.find((r) => r.id === 'r3')).toBeUndefined();
     });
 
-    it('retourne [] si créneau invalide', () => {
+    it('retourne [] si crÃ©neau invalide', () => {
       expect(
         ressourcesAffectables(
           ressources,
@@ -266,7 +266,7 @@ describe('domain/planification', () => {
       },
     ];
 
-    it('retourne les vergers non affectés sur le créneau', () => {
+    it('retourne les vergers non affectÃ©s sur le crÃ©neau', () => {
       const libres = vergersDisponibles(
         vergers,
         tournees,
@@ -275,7 +275,7 @@ describe('domain/planification', () => {
       expect(libres.map((v) => v.id).sort()).toEqual(['v1', 'v2']);
     });
 
-    it('exclut le verger déjà dans une tournée chevauchante', () => {
+    it('exclut le verger dÃ©jÃ  dans une tournÃ©e chevauchante', () => {
       const libres = vergersDisponibles(
         vergers,
         tournees,
@@ -284,7 +284,7 @@ describe('domain/planification', () => {
       expect(libres.map((v) => v.id)).toEqual(['v2']);
     });
 
-    it('n\'exclut pas si la tournée est ANNULEE', () => {
+    it('n\'exclut pas si la tournÃ©e est ANNULEE', () => {
       const libres = vergersDisponibles(
         vergers,
         [{ ...tournees[0], statut: 'ANNULEE' }],
@@ -293,7 +293,7 @@ describe('domain/planification', () => {
       expect(libres.map((v) => v.id).sort()).toEqual(['v1', 'v2']);
     });
 
-    it('ignore la tournée exclue via options.ignorerTourneeId', () => {
+    it('ignore la tournÃ©e exclue via options.ignorerTourneeId', () => {
       const libres = vergersDisponibles(
         vergers,
         tournees,
@@ -303,7 +303,7 @@ describe('domain/planification', () => {
       expect(libres.map((v) => v.id).sort()).toEqual(['v1', 'v2']);
     });
 
-    it('retourne [] si créneau invalide', () => {
+    it('retourne [] si crÃ©neau invalide', () => {
       expect(
         vergersDisponibles(
           vergers,

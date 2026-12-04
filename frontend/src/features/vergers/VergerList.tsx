@@ -7,34 +7,25 @@ import { useVergers } from './hooks';
 import { useListeFiltrable } from '@/features/listes/useListeFiltrable';
 import type { Verger } from '@/types/verger';
 
-// Filtres simplifiés : "Statut" et "Maturité" comme placeholder
+// Filtres simplifiés : "Statut" uniquement (la maturité est un pourcentage).
 const STATUT_FILTER_OPTIONS = [
   { value: '', label: 'Statut' },
-  { value: 'EN_ATTENTE', label: 'En attente' },
-  { value: 'PLANIFIE', label: 'Planifié' },
-  { value: 'TERMINE', label: 'Terminé' },
-  { value: 'ANNULE', label: 'Annulé' },
-];
-
-const MATURITE_FILTER_OPTIONS = [
-  { value: '', label: 'Maturité' },
-  { value: 'VERTE', label: 'Verte' },
-  { value: 'MATURE', label: 'Mature' },
-  { value: 'SURMATURE', label: 'Surmature' },
+  { value: 'DISPONIBLE', label: 'Disponible' },
+  { value: 'COLLECTE_PLANIFIEE', label: 'Collecte planifiée' },
+  { value: 'EN_COLLECTE', label: 'En collecte' },
+  { value: 'RECOLTE', label: 'Récolté' },
 ];
 
 export function VergerList({
   onCreate,
   onEdit,
-  onDelete,
   onView,
 }: {
   onCreate: () => void;
   onEdit: (v: Verger) => void;
-  onDelete: (v: Verger) => void;
   onView: (v: Verger) => void;
 }) {
-  const liste = useListeFiltrable({ statut: '', maturite: '' });
+  const liste = useListeFiltrable({ statut: '' });
 
   const { data, isLoading, error, refetch } = useVergers({
     page: liste.page,
@@ -87,13 +78,6 @@ export function VergerList({
               className="w-full sm:w-52"
               placeholder="Statut"
             />
-            <Select
-              options={MATURITE_FILTER_OPTIONS}
-              value={liste.filtres.maturite}
-              onChange={(e) => liste.definirFiltre('maturite', e.target.value)}
-              className="w-full sm:w-52"
-              placeholder=""
-            />
             <Button
               onClick={onCreate}
               className="w-full sm:w-auto whitespace-nowrap flex-shrink-0 px-4 flex items-center justify-center gap-2"
@@ -111,7 +95,7 @@ export function VergerList({
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4">
               {vergers.map((v) => (
-                <VergerCard key={v.id} verger={v} onEdit={onEdit} onDelete={onDelete} onView={onView} />
+                <VergerCard key={v.id} verger={v} onEdit={onEdit} onView={onView} />
               ))}
             </div>
           )}
