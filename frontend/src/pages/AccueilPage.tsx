@@ -22,7 +22,6 @@ import { clientHttp, ErreurApi } from '@/api/client';
 import { importsApi, statutImport } from '@/api/imports';
 import { pressoirsApi } from '@/api/pressoirs';
 import { useNotifications } from '@/features/notifications/hooks';
-import type { Pressoir } from '@/types/pressoir';
 import type { Tournee } from '@/types/tournee';
 
 /**
@@ -75,15 +74,15 @@ function useCompteurTolerant<T>(
   });
 }
 
-/** Santé du backend, via /actuator (hors préfixe /api). */
+/** Santé du backend, via /actuator (hors préfixe /api) : fetch direct. */
 function useSanteBackend() {
   return useQuery({
     queryKey: ['sante-backend'],
     queryFn: async () => {
-      const reponse = await clientHttp.get<{ status: string }>('/actuator/health', {
-        baseURL: '/',
-      });
-      return reponse.status === 'UP';
+      const reponse = await fetch('/actuator/health');
+      if (!reponse.ok) return false;
+      const corps = (await reponse.json()) as { status?: string };
+      return corps.status === 'UP';
     },
     retry: false,
     refetchInterval: 60_000,
@@ -124,28 +123,31 @@ export function AccueilPage() {
 
   const vergers = useCompteurTolerant(
     ['accueil', 'vergers'],
-    () => clientHttp.get<{ totalElements: number }>('/vergers', { params: { size: 1 } }),
-    (d) => d.totalElements,
+    () => clientHttp.get<{ totalElements?: number; content?: unknown[] }>('/vergers', { size: 1 }),
+    (d) => d.totalElements ?? (Array.isArray(d.content) ? d.content.length : null),
   );
   const pressoirs = useCompteurTolerant(
     ['accueil', 'pressoirs'],
     () => pressoirsApi.list(),
-    (d: Pressoir[]) => d.length,
+    (d) => (Array.isArray(d) ? d.length : null),
   );
   const ressources = useCompteurTolerant(
     ['accueil', 'ressources'],
-    () => clientHttp.get<{ content: unknown[] }>('/ressources', { params: { size: 1 } }),
-    (d) => d.content.length,
+    () => clientHttp.get<{ content?: unknown[] }>('/ressources', { size: 1 }),
+    (d) => (Array.isArray(d.content) ? d.content.length : null),
   );
   const tournees = useCompteurTolerant(
     ['accueil', 'tournees'],
-    () => clientHttp.get<{ content: Tournee[] }>('/tournees', { params: { size: 200 } }),
-    (d) => d.content.filter((t) => t.statut === 'PLANIFIEE' || t.statut === 'EN_COURS').length,
+    () => clientHttp.get<{ content?: Tournee[] }>('/tournees', { size: 200 }),
+    (d) =>
+      Array.isArray(d.content)
+        ? d.content.filter((t) => t.statut === 'PLANIFIEE' || t.statut === 'EN_COURS').length
+        : null,
   );
   const utilisateurs = useCompteurTolerant(
     ['accueil', 'utilisateurs'],
     () => clientHttp.get<unknown[]>('/users'),
-    (d) => d.length,
+    (d) => (Array.isArray(d) ? d.length : null),
   );
   const dernierImport = useQuery({
     queryKey: ['accueil', 'import'],
