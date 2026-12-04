@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { MapPin, Filter, LockOpen, RefreshCw } from 'lucide-react';
 import { MapView } from '@/components/map/MapView';
 import { useCarteVergeres, useCartePublic } from '@/features/carte/hooks';
-import { popupPrive, popupPublic, filtresVersApi, apiVersDateLocale } from '@/domain/carte';
+import { popupPrive, popupPublic, periodeCarte, apiVersDateLocale } from '@/domain/carte';
 import { useRoleAccess } from '@/auth/SessionContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -24,7 +24,9 @@ export function CartePage() {
 
   const peutLirePrive = useRoleAccess(['ADMIN', 'RESPONSABLE_COLLECTE', 'AGRICULTEUR']);
 
-  const filtres = useMemo(() => filtresVersApi(debut ? new Date(debut) : undefined, fin ? new Date(fin) : undefined), [debut, fin]);
+  // Le backend exige debut ET fin ensemble, avec debut < fin strict
+  // (CarteService.periode) : la validation est faite ici, jamais inventée.
+  const filtres = useMemo(() => periodeCarte(debut, fin), [debut, fin]);
 
   const { data: privees = [], isLoading: loadingPrivee, error: errPrivee, refetch: refetchPrivee } = useCarteVergeres(filtres);
   const { data: publiques = [], isLoading: loadingPublique, refetch: refetchPublique } = useCartePublic();
@@ -57,6 +59,7 @@ export function CartePage() {
 
   const debutLocale = apiVersDateLocale(filtres.debut);
   const finLocale = apiVersDateLocale(filtres.fin);
+  const periodeIncomplete = (debut && !fin) || (!debut && fin);
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--color-paper)' }}>
@@ -85,7 +88,7 @@ export function CartePage() {
               onChange={(e) => setFin(e.target.value)}
               className="w-full sm:w-40"
             />
-            <Button onClick={handleFiltrer} size="sm" className="whitespace-nowrap sm:mb-0.5" disabled={isLoading}>
+            <Button onClick={handleFiltrer} size="sm" className="whitespace-nowrap sm:mb-0.5" disabled={isLoading || periodeIncomplete}>
               <Filter className="w-4 h-4 mr-1" aria-hidden="true" /> Filtrer
             </Button>
             <Button variant="outline" onClick={handleReset} size="sm" className="whitespace-nowrap sm:mb-0.5" disabled={isLoading}>
@@ -93,6 +96,12 @@ export function CartePage() {
             </Button>
           </div>
         </div>
+
+        {(periodeIncomplete || filtres.erreur) && (
+          <p className="mb-3 text-sm" style={{ color: 'var(--color-error)' }} role="alert">
+            {filtres.erreur ?? 'Indiquer les deux dates (début et fin) pour filtrer.'}
+          </p>
+        )}
 
         <Card className="h-[calc(100vh-220px)] flex flex-col">
           <CardHeader className="pb-2">
