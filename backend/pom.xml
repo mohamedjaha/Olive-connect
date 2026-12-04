@@ -54,6 +54,9 @@
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-tracing-otlp-brave</artifactId>
+            <!-- Non géré par le BOM Spring Boot 3.3 : version alignée sur
+                 micrometer-tracing 1.13.x (celle de Boot 3.3.5). -->
+            <version>1.13.6</version>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
