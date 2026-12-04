@@ -233,4 +233,40 @@ class M7ParcoursReceptionTest {
                 .andReturn().getResponse().getContentAsString();
         assertEquals(0, JsonPath.parse(countApres).read("$.length()", Integer.class));
     }
+
+    @Test
+    void idorUnResponsableNeVoitQueLesReceptionsDeSesPressoirs() throws Exception {
+        // Pressoir de responsablePressoir (A) et pressoir d'un autre responsable (B),
+        // chacun avec une reception EN_ATTENTE.
+        String pressoirA = pressoir(admin, corpsPressoir(10000, responsablePressoir));
+        String pressoirB = pressoir(admin, corpsPressoir(10000, autreResponsable));
+        mvc.perform(post("/api/receptions").with(jeton(responsablePressoir))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pressoirId\":\"" + pressoirA
+                                + "\",\"poidsPrevuKg\":1000,\"origine\":\"Apport direct\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/receptions").with(jeton(autreResponsable))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pressoirId\":\"" + pressoirB
+                                + "\",\"poidsPrevuKg\":1000,\"origine\":\"Apport direct\"}"))
+                .andExpect(status().isCreated());
+
+        // Sans filtre : le responsable A ne voit que les siennes.
+        String sansFiltre = mvc.perform(get("/api/receptions").with(jeton(responsablePressoir)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(1, JsonPath.parse(sansFiltre).read("$.length()", Integer.class));
+
+        // IDOR (audit C3) : pressoirId explicite pointant vers B -> refuse (403),
+        // pas de fuite des receptions du pressoir d'un autre responsable.
+        mvc.perform(get("/api/receptions").with(jeton(responsablePressoir))
+                        .param("pressoirId", pressoirB))
+                .andExpect(status().isForbidden());
+
+        // Le responsable B, lui, voit bien ses receptions.
+        mvc.perform(get("/api/receptions").with(jeton(autreResponsable))
+                        .param("pressoirId", pressoirB))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
 }
