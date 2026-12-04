@@ -9,10 +9,13 @@ import { surExpirationSession } from '@/api/client'
 import { modeAuthentification } from '@/auth/session'
 import './index.css'
 
-// MSW : uniquement en développement et jamais en mode Google, sinon les appels
-// `/api/*` seraient interceptés et le vrai backend ne serait jamais joint.
+// MSW : en développement par défaut, ou en production quand le build est
+// explicitement en mode démo (`VITE_ENABLE_MOCKS=true`, site déployé pour
+// démonstration). Jamais en mode Google : les appels `/api/*` doivent joindre
+// le vrai backend.
 const mocksActifs =
-  import.meta.env.DEV &&
+  (import.meta.env.DEV ||
+    import.meta.env.VITE_ENABLE_MOCKS === 'true') &&
   import.meta.env.VITE_ENABLE_MOCKS !== 'false' &&
   modeAuthentification() === 'mock';
 
