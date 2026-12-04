@@ -43,8 +43,8 @@ services:
       # Contrat : la variable lue par application.yml est MONGODB_URI,
       # le port interne du backend est 8081.
       MONGODB_URI: mongodb://mongo:27017/oliveconnect
-      # Supervision (J3) : traces OTLP vers Jaeger.
-      OTLP_ENDPOINT: ${OTLP_ENDPOINT:-http://jaeger:4318/v1/traces}
+      # Supervision (J3) : traces Zipkin vers Jaeger.
+      ZIPKIN_ENDPOINT: ${ZIPKIN_ENDPOINT:-http://jaeger:9411/api/v2/spans}
     depends_on:
       mongo:
         condition: service_healthy
@@ -61,14 +61,16 @@ services:
     restart: unless-stopped
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
+      # Port Zipkin ouvert pour le backend (protocol Zipkin v2).
+      COLLECTOR_ZIPKIN_HOST_PORT: ":9411"
     networks:
       - web
     # UI 16686 publiée UNIQUEMENT sur la boucle locale de la VM (tunnel SSH).
     ports:
       - "127.0.0.1:16686:16686"
-    # Port interne : le backend envoie ses traces via OTLP.
+    # Port interne : le backend envoie ses traces.
     expose:
-      - "4318"
+      - "9411"
 
   prometheus:
     image: prom/prometheus:v3.1.0

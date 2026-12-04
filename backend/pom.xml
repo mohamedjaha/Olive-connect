@@ -51,13 +51,11 @@
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-tracing-bridge-brave</artifactId>
         </dependency>
-        <!-- Export OTLP (Zipkin/OTLP reporter de Brave) vers Jaeger.
-             Non géré par le BOM Spring Boot 3.3 : version alignée sur
-             micrometer-tracing 1.13.x (celle de Boot 3.3.5). -->
+        <!-- Export des traces : reporter Zipkin (géré par le BOM Boot 3.3),
+             envoyé au port Zipkin de Jaeger. -->
         <dependency>
-            <groupId>io.micrometer</groupId>
-            <artifactId>micrometer-tracing-reporter-brave</artifactId>
-            <version>1.13.6</version>
+            <groupId>io.zipkin.reporter2</groupId>
+            <artifactId>zipkin-reporter-brave</artifactId>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
