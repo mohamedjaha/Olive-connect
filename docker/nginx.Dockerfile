@@ -35,6 +35,7 @@ COPY --from=front /app/dist      /var/www/oliveconnect
 
 EXPOSE 80 443
 
-# Healthcheck : nginx répond sur HTTP local (redirection 301 attendue).
+# Healthcheck : via le port interne 8080 (sert le contenu sans redirection,
+# contrairement au port 80 qui renvoie en HTTPS).
 HEALTHCHECK --interval=15s --timeout=5s --retries=5 \
-  CMD wget -q --spider http://localhost/ || exit 1
+  CMD wget -q --spider http://localhost:8080/ || exit 1
