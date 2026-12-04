@@ -1,0 +1,91 @@
+# OliveConnect — orchestration Docker (J2, rôle A — Infra)
+#
+# Contrat de départ (docs/deploiement-roadmap.md §6) :
+#   - services : nginx, backend, mongo ; réseau `web` ; volume `mongo_data` ;
+#   - seuls les ports 80 et 443 sont publiés ; backend (8081) et Mongo (27017)
+#     restent internes, joignables uniquement par nom de service ;
+#   - IMAGE_TAG choisit la version des images GHCR (posée par le workflow de C,
+#     défaut = latest) ; sur la VM sans CI, `docker compose build` construit
+#     localement à partir des Dockerfile de B et C.
+#
+# Déploiement :
+#   docker compose build          # première fois / sans images GHCR
+#   docker compose up -d
+#   docker compose ps             # 3 conteneurs Up (healthy)
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: oliveconnect-mongo
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - web
+    # Port interne uniquement : jamais publié sur Internet.
+    expose:
+      - "27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: ghcr.io/mohamedjaha/olive-connect/backend:${IMAGE_TAG:-latest}
+    # Sans image GHCR disponible : construit localement (Dockerfile de C).
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    container_name: oliveconnect-backend
+    restart: unless-stopped
+    environment:
+      # Contrat : la variable lue par application.yml est MONGODB_URI,
+      # le port interne du backend est 8081.
+      MONGODB_URI: mongodb://mongo:27017/oliveconnect
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - web
+    # Port interne uniquement : nginx est la seule porte d'entrée.
+    expose:
+      - "8081"
+
+  nginx:
+    image: ghcr.io/mohamedjaha/olive-connect/frontend:${IMAGE_TAG:-latest}
+    # Sans image GHCR disponible : construit localement (Dockerfile de B).
+    build:
+      context: .
+      dockerfile: docker/nginx.Dockerfile
+      # Secrets de build lus dans /opt/oliveconnect/.env (jamais dans git).
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+        VITE_MAPBOX_TOKEN: ${VITE_MAPBOX_TOKEN:-}
+        # Mode d'authentification du build : `mock` (démo) ou `oidc` (réel).
+        VITE_AUTH_MODE: ${VITE_AUTH_MODE:-oidc}
+        VITE_ENABLE_MOCKS: ${VITE_ENABLE_MOCKS:-false}
+    container_name: oliveconnect-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      # 8080 : démonstration locale, publié UNIQUEMENT sur la boucle locale de
+      # la VM (aucun accès Internet ; utilisable via tunnel SSH seulement).
+      - "127.0.0.1:8080:8080"
+    volumes:
+      # Certificats générés par A (auto-signé aujourd'hui, Let's Encrypt demain),
+      # aux chemins standard de Certbot : nginx n'a jamais à changer.
+      - ./certbot/conf:/etc/letsencrypt:ro
+    networks:
+      - web
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  mongo_data:
+
+networks:
+  web:
+    driver: bridge
