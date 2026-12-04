@@ -43,6 +43,16 @@ public class SecurityConfig {
             "http://localhost:3000", // alternative CRA
             "http://127.0.0.1:5173");
 
+    /**
+     * Origines autorisees pour CORS. En production, l'origine du site deploye
+     * est fournie par la variable d'environnement CORS_ORIGINS (liste
+     * separee par des virgules) : le navigateur envoie l'entete Origin meme
+     * en same-origin sur les POST, et le CorsFilter rejette toute origine
+     * inconnue avec un 403.
+     */
+    @Value("${CORS_ORIGINS:http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173}")
+    private String corsOrigins;
+
     @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}")
     private String jwkSetUri;
 
@@ -114,7 +124,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(DEV_ORIGINS);
+        configuration.setAllowedOrigins(originesAutorisees());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of(
                 "Authorization", "Content-Type", "Accept", "X-Requested-With"));
@@ -124,5 +134,13 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    /** Origines autorisees : variable CORS_ORIGINS (prod) ou liste de dev. */
+    private List<String> originesAutorisees() {
+        if (corsOrigins != null && !corsOrigins.isBlank()) {
+            return List.of(corsOrigins.split(","));
+        }
+        return DEV_ORIGINS;
     }
 }
