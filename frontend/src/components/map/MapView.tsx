@@ -10,14 +10,14 @@ interface MapViewProps {
     coordinates: [number, number];
     popupContent: React.ReactNode;
   }>;
-  style?: 'mapbox://styles/mapbox/light-v11' | 'mapbox://styles/mapbox/dark-v11' | 'mapbox://styles/mapbox/satellite-v9';
+  style?: 'mapbox://styles/mapbox/streets-v12' | 'mapbox://styles/mapbox/light-v11' | 'mapbox://styles/mapbox/dark-v11' | 'mapbox://styles/mapbox/satellite-v9';
 }
 
 export function MapView({ 
   center = [10.76, 34.74],
   zoom = 12,
   markers = [],
-  style = 'mapbox://styles/mapbox/light-v11'
+  style = 'mapbox://styles/mapbox/streets-v12'
 }: MapViewProps) {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);

@@ -124,7 +124,7 @@ export function CartePage() {
               center={[10.76, 34.74]}
               zoom={11}
               markers={markers}
-              style="mapbox://styles/mapbox/light-v11"
+              style="mapbox://styles/mapbox/streets-v12"
             />
           </CardContent>
         </Card>
