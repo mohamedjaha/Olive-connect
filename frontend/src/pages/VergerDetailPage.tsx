@@ -10,7 +10,6 @@ import {
   Truck,
   ChevronLeft,
   Edit,
-  Trash2,
   Plus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -18,7 +17,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import {
   Badge,
   VARIANTE_CATEGORIE_ALERTE,
-  VARIANTE_MATURITE,
   VARIANTE_STATUT_ALERTE,
   VARIANTE_STATUT_RECOLTE,
   VARIANTE_STATUT_VERGER,
@@ -26,7 +24,7 @@ import {
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
-import { useVerger, useUpdateVerger, useDeleteVerger } from '@/features/vergers/hooks';
+import { useVerger, useUpdateVerger } from '@/features/vergers/hooks';
 import type { Verger } from '@/types/verger';
 import {
   useRecoltes,
@@ -44,7 +42,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { actionsAlerte, actionsDemandeRecolte } from '@/domain/statuts';
 import {
   LIBELLE_CATEGORIE_ALERTE,
-  LIBELLE_MATURITE,
+  libelleMaturite,
   LIBELLE_STATUT_ALERTE,
   LIBELLE_STATUT_RECOLTE,
   LIBELLE_STATUT_VERGER,
@@ -59,17 +57,11 @@ const TYPE_OLIVE_OPTIONS = Object.entries(LIBELLE_TYPE_OLIVE).map(([value, label
   label,
 }));
 
-const MATURITE_OPTIONS = Object.entries(LIBELLE_MATURITE).map(([value, label]) => ({
-  value,
-  label,
-}));
-
 export function VergerDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'detail' | 'recoltes' | 'alertes'>('detail');
   const [editModalOpen, setEditModalOpen] = useState(false);
-  const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [createRecolteOpen, setCreateRecolteOpen] = useState(false);
   const [createAlerteOpen, setCreateAlerteOpen] = useState(false);
   const [traiterAlerteId, setTraiterAlerteId] = useState<string | null>(null);
@@ -77,7 +69,6 @@ export function VergerDetailPage() {
 
   const { data: verger, isLoading, error } = useVerger(id!);
   const updateMutation = useUpdateVerger();
-  const deleteMutation = useDeleteVerger();
 
   const { data: recoltesData, isLoading: recoltesLoading } = useRecoltes({ vergerId: id, size: 20 });
   const createRecolteMutation = useCreateRecolte();
@@ -109,12 +100,6 @@ export function VergerDetailPage() {
     if (!verger) return;
     await updateMutation.mutateAsync({ id: verger.id, data: donnees });
     setEditModalOpen(false);
-  };
-
-  const handleDelete = async () => {
-    if (!verger) return;
-    await deleteMutation.mutateAsync(verger.id);
-    navigate('/vergers');
   };
 
   const handleCreateRecolte = async (donnees: RecolteCreate) => {
@@ -232,13 +217,6 @@ export function VergerDetailPage() {
           >
             <Edit className="w-4 h-4 mr-1" /> Modifier
           </Button>
-          <Button
-            variant="danger"
-            onClick={() => setDeleteConfirm(true)}
-            disabled={deleteMutation.isPending}
-          >
-            <Trash2 className="w-4 h-4 mr-1" /> Supprimer
-          </Button>
         </div>
       </div>
 
@@ -254,8 +232,8 @@ export function VergerDetailPage() {
           icon={Calendar}
           label="Maturité"
           value={
-            <Badge variant={VARIANTE_MATURITE[verger.maturite]}>
-              {LIBELLE_MATURITE[verger.maturite]}
+            <Badge variant={verger.maturite === null ? 'muted' : 'green'}>
+              {libelleMaturite(verger.maturite)}
             </Badge>
           }
         />
@@ -392,12 +370,21 @@ export function VergerDetailPage() {
               }
             />
           </div>
-          <Select
-            label="Maturité"
-            options={MATURITE_OPTIONS}
-            placeholder="Sélectionner"
-            {...form.register('maturite')}
-          />
+          <div>
+            <label className="block text-sm font-medium mb-1" style={{ color: 'var(--color-ink)' }}>
+              Maturité (% — facultatif)
+            </label>
+            <Input
+              type="number"
+              min={0}
+              max={100}
+              placeholder="Ex : 80"
+              {...form.register('maturite', {
+                setValueAs: (v) => (v === '' || v === null ? null : Number(v)),
+              })}
+              error={form.formState.errors.maturite?.message}
+            />
+          </div>
           <div className="flex justify-end gap-2 pt-4">
             <Button
               type="button"
@@ -414,23 +401,6 @@ export function VergerDetailPage() {
             </Button>
           </div>
         </form>
-      </Modal>
-
-      <Modal
-        isOpen={deleteConfirm}
-        onClose={() => setDeleteConfirm(false)}
-        title="Confirmer la suppression"
-        description={`Supprimer le verger « ${verger.nom} » ? Cette action est irréversible.`}
-        size="sm"
-      >
-        <div className="flex justify-end gap-3">
-          <Button variant="ghost" onClick={() => setDeleteConfirm(false)}>
-            Annuler
-          </Button>
-          <Button variant="danger" onClick={handleDelete} loading={deleteMutation.isPending}>
-            Supprimer
-          </Button>
-        </div>
       </Modal>
 
       <Modal
@@ -559,8 +529,8 @@ function VergerDetailContent({
           <DetailRow
             label="Maturité"
             value={
-              <Badge variant={VARIANTE_MATURITE[verger.maturite]}>
-                {LIBELLE_MATURITE[verger.maturite]}
+              <Badge variant={verger.maturite === null ? 'muted' : 'green'}>
+                {libelleMaturite(verger.maturite)}
               </Badge>
             }
           />
@@ -713,7 +683,7 @@ function RecolteRow({
   demarrerLoading: boolean;
   terminerLoading: boolean;
 }) {
-  const actions = actionsDemandeRecolte(recolte, { tourneeStatut: recolte.tourneeStatut });
+  const actions = actionsDemandeRecolte(recolte);
 
   return (
     <Card variant="entry" padding="none" className="overflow-hidden">
@@ -738,22 +708,6 @@ function RecolteRow({
                   <Calendar className="w-4 h-4 inline mr-1" /> Souhaitée :{' '}
                   {new Date(recolte.dateSouhaitee).toLocaleDateString('fr-FR')}
                 </span>
-                {recolte.datePlanifiee && (
-                  <span>
-                    <Clock className="w-4 h-4 inline mr-1" /> Planifiée :{' '}
-                    {new Date(recolte.datePlanifiee).toLocaleDateString('fr-FR')}
-                  </span>
-                )}
-                {recolte.quantitePrevue !== undefined && (
-                  <span>
-                    <Scale className="w-4 h-4 inline mr-1" /> Prévue : {recolte.quantitePrevue} kg
-                  </span>
-                )}
-                {recolte.quantiteReelle !== undefined && (
-                  <span>
-                    <Scale className="w-4 h-4 inline mr-1" /> Réelle : {recolte.quantiteReelle} kg
-                  </span>
-                )}
               </div>
             </div>
           </div>

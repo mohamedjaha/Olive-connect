@@ -3,21 +3,17 @@ import { useNavigate } from 'react-router-dom';
 import { VergerList } from '@/features/vergers/VergerList';
 import { VergerForm } from '@/features/vergers/VergerForm';
 import { Modal } from '@/components/ui/Modal';
-import { useCreateVerger, useUpdateVerger, useDeleteVerger } from '@/features/vergers/hooks';
-import { Button } from '@/components/ui/Button';
+import { useCreateVerger, useUpdateVerger } from '@/features/vergers/hooks';
 import type { Verger } from '@/types/verger';
-import { AlertTriangle } from 'lucide-react';
 
 export function VergersListPage() {
   const navigate = useNavigate();
   const [modalOpen, setModalOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [selectedVerger, setSelectedVerger] = useState<Verger | null>(null);
-  const [deleteConfirm, setDeleteConfirm] = useState<Verger | null>(null);
 
   const createMutation = useCreateVerger();
   const updateMutation = useUpdateVerger();
-  const deleteMutation = useDeleteVerger();
 
   const handleCreate = () => {
     setEditMode(false);
@@ -30,8 +26,6 @@ export function VergersListPage() {
     setSelectedVerger(v);
     setModalOpen(true);
   };
-
-  const handleDelete = (v: Verger) => setDeleteConfirm(v);
 
   const handleView = (v: Verger) => {
     navigate(`/vergers/${v.id}`);
@@ -46,13 +40,6 @@ export function VergersListPage() {
     setModalOpen(false);
   };
 
-  const confirmDelete = async () => {
-    if (deleteConfirm) {
-      await deleteMutation.mutateAsync(deleteConfirm.id);
-      setDeleteConfirm(null);
-    }
-  };
-
   const isLoading = createMutation.isPending || updateMutation.isPending;
 
   return (
@@ -63,7 +50,7 @@ export function VergersListPage() {
         </h1>
       </div>
 
-      <VergerList onCreate={handleCreate} onEdit={handleEdit} onDelete={handleDelete} onView={handleView} />
+      <VergerList onCreate={handleCreate} onEdit={handleEdit} onView={handleView} />
 
       {/* Modal Création/Édition */}
       <Modal
@@ -80,40 +67,14 @@ export function VergersListPage() {
         />
       </Modal>
 
-      {/* Modal Confirmation Suppression */}
-      <Modal
-        isOpen={!!deleteConfirm}
-        onClose={() => setDeleteConfirm(null)}
-        title="Confirmer la suppression"
-        description={`Supprimer le verger « ${deleteConfirm?.nom} » ? Cette action est irréversible.`}
-        size="sm"
-      >
-        <div className="flex justify-end gap-3">
-          <Button variant="ghost" onClick={() => setDeleteConfirm(null)}>
-            Annuler
-          </Button>
-          <Button variant="danger" onClick={confirmDelete} loading={deleteMutation.isPending}>
-            Supprimer
-          </Button>
-        </div>
-      </Modal>
-
       {createMutation.isError && (
         <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg entry" style={{ background: 'var(--color-error)', color: 'white' }}>
-          <AlertTriangle className="w-5 h-5" />
           <span>{createMutation.error?.message}</span>
         </div>
       )}
       {updateMutation.isError && (
         <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg entry" style={{ background: 'var(--color-error)', color: 'white' }}>
-          <AlertTriangle className="w-5 h-5" />
           <span>{updateMutation.error?.message}</span>
-        </div>
-      )}
-      {deleteMutation.isError && (
-        <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg entry" style={{ background: 'var(--color-error)', color: 'white' }}>
-          <AlertTriangle className="w-5 h-5" />
-          <span>{deleteMutation.error?.message}</span>
         </div>
       )}
     </div>

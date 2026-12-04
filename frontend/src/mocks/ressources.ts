@@ -1,33 +1,33 @@
-import { http, HttpResponse } from 'msw';
+﻿import { http, HttpResponse } from 'msw';
 import type { ApiError } from '@/types/common';
 import type { Ressource } from '@/types/ressource';
 import { CLEFS, ecrire, lire } from './store';
 
-/** Jeu de démonstration pour les ressources. */
+/** Jeu de dÃ©monstration pour les ressources. */
 const RESSOURCES: Ressource[] = [
   {
     id: 'res-1',
     nom: 'Tracteur John Deere 5075E',
     categorie: 'TRACTEUR',
-    etat: 'DISPONIBLE',
+    etat: 'OPERATIONNELLE',
     disponible: true,
     version: 1,
     indisponibilites: [],
   },
   {
     id: 'res-2',
-    nom: 'Benne agricole 12 m³',
+    nom: 'Benne agricole 12 mÂ³',
     categorie: 'BENNE',
-    etat: 'DISPONIBLE',
+    etat: 'OPERATIONNELLE',
     disponible: true,
     version: 1,
     indisponibilites: [],
   },
   {
     id: 'res-3',
-    nom: 'Ouvrier agricole n°1',
+    nom: 'Ouvrier agricole nÂ°1',
     categorie: 'OUVRIER',
-    etat: 'INDISPONIBLE',
+    etat: 'EN_MAINTENANCE',
     disponible: false,
     version: 1,
     indisponibilites: [
@@ -81,7 +81,7 @@ export const ressourcesHandlers = [
       nom: body.nom,
       categorie: body.categorie as Ressource['categorie'],
       etat: body.etat as Ressource['etat'],
-      disponible: body.etat === 'DISPONIBLE',
+      disponible: body.etat === 'OPERATIONNELLE',
       version: 1,
       indisponibilites: body.indisponibilites ?? [],
     };
@@ -100,7 +100,7 @@ export const ressourcesHandlers = [
 
     const miseAJour = { ...toutes[index], ...body, version: toutes[index].version + 1 };
     if (body.etat !== undefined) {
-      miseAJour.disponible = body.etat === 'DISPONIBLE';
+      miseAJour.disponible = body.etat === 'OPERATIONNELLE';
     }
     toutes[index] = miseAJour;
     ecrire(CLEFS.ressources, toutes);

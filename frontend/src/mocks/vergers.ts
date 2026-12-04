@@ -17,14 +17,6 @@ interface VergerBrut {
   proprietaireId: string;
 }
 
-function maturitePourcentageVersEnum(valeur?: number | null): string {
-  if (valeur === undefined || valeur === null) return 'VERTE';
-  if (valeur < 25) return 'VERTE';
-  if (valeur < 50) return 'MI_MATURE';
-  if (valeur < 75) return 'MATURE';
-  return 'SURMATURE';
-}
-
 /** Conversion du format frontend vers le format backend pour la réponse. */
 function vergerToBrut(v: any): VergerBrut {
   return {
@@ -36,20 +28,11 @@ function vergerToBrut(v: any): VergerBrut {
       longitude: v.localisation.longitude,
       latitude: v.localisation.latitude,
     },
-    maturite: maturiteEnumVersPourcentage(v.maturite),
+    // Maturité = pourcentage transmis tel quel (null = non renseignée).
+    maturite: v.maturite ?? null,
     statut: v.statut,
     proprietaireId: v.agriculteurId,
   };
-}
-
-function maturiteEnumVersPourcentage(valeur: string): number | null {
-  switch (valeur) {
-    case 'VERTE': return 10;
-    case 'MI_MATURE': return 40;
-    case 'MATURE': return 70;
-    case 'SURMATURE': return 90;
-    default: return null;
-  }
 }
 
 function erreur(status: number, message: string, chemin: string) {
@@ -123,8 +106,8 @@ export const vergersHandlers = [
       superficie: body.superficieHa,
       typeOlive: body.variete,
       localisation: body.localisation,
-      maturite: maturitePourcentageVersEnum(body.maturite),
-      statut: 'EN_ATTENTE',
+      maturite: body.maturite ?? null,
+      statut: 'DISPONIBLE',
       dateCreation: new Date().toISOString(),
       dateMaj: new Date().toISOString(),
     };
@@ -145,21 +128,11 @@ export const vergersHandlers = [
     if (body.superficieHa !== undefined) miseAJour.superficie = body.superficieHa;
     if (body.variete !== undefined) miseAJour.typeOlive = body.variete as Verger['typeOlive'];
     if (body.localisation !== undefined) miseAJour.localisation = body.localisation;
-    if (body.maturite !== undefined) miseAJour.maturite = maturitePourcentageVersEnum(body.maturite) as Verger['maturite'];
+    if (body.maturite !== undefined) miseAJour.maturite = body.maturite ?? null;
     if (body.statut !== undefined) miseAJour.statut = body.statut as Verger['statut'];
     miseAJour.dateMaj = new Date().toISOString();
     tous[index] = miseAJour;
     ecrire(CLEFS.vergers, tous);
     return HttpResponse.json(vergerToBrut(miseAJour));
-  }),
-
-  http.delete('/api/vergers/:id', ({ params }) => {
-    const tous = lire(CLEFS.vergers, VERGERS);
-    const index = tous.findIndex((v) => v.id === params.id);
-    if (index === -1) return erreur(404, 'Verger introuvable', '/api/vergers');
-
-    tous.splice(index, 1);
-    ecrire(CLEFS.vergers, tous);
-    return new HttpResponse(null, { status: 204 });
   }),
 ];

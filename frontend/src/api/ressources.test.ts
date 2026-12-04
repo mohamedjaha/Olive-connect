@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw';
+﻿import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ressourcesApi } from './ressources';
@@ -8,7 +8,7 @@ const RESSOURCE = {
   id: 'res-1',
   nom: 'Tracteur John Deere',
   categorie: 'TRACTEUR',
-  etat: 'DISPONIBLE',
+  etat: 'OPERATIONNELLE',
   disponible: true,
   version: 1,
   indisponibilites: [],
@@ -54,12 +54,12 @@ describe('ressourcesApi.list', () => {
     expect(ressources[0]).toMatchObject({
       id: 'res-1',
       categorie: 'TRACTEUR',
-      etat: 'DISPONIBLE',
+      etat: 'OPERATIONNELLE',
     });
   });
 
   it('passe les filtres categorie et etat', async () => {
-    await ressourcesApi.list({ categorie: 'TRACTEUR', etat: 'DISPONIBLE' });
+    await ressourcesApi.list({ categorie: 'TRACTEUR', etat: 'OPERATIONNELLE' });
     // pas d'assertion d'URL ici car clientHttp ignore les params vides ; le mock
     // accepte la liste telle quelle
   });
@@ -77,13 +77,13 @@ describe('ressourcesApi.create', () => {
     await ressourcesApi.create({
       nom: 'Benne 12 m3',
       categorie: 'BENNE',
-      etat: 'DISPONIBLE',
+      etat: 'OPERATIONNELLE',
       indisponibilites: [],
     });
     expect(dernierCorps).toMatchObject({
       nom: 'Benne 12 m3',
       categorie: 'BENNE',
-      etat: 'DISPONIBLE',
+      etat: 'OPERATIONNELLE',
     });
   });
 });
@@ -91,7 +91,7 @@ describe('ressourcesApi.create', () => {
 describe('ressourcesApi.update', () => {
   it('appelle PUT et incremente la version', async () => {
     const ressource = await ressourcesApi.update('res-1', {
-      etat: 'EN_PANNE',
+      etat: 'HORS_SERVICE',
     });
     expect(derniereMethode).toBe('PUT');
     expect(ressource.version).toBe(2);

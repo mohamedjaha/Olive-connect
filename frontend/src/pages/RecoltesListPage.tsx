@@ -221,7 +221,8 @@ function RecolteRow({
   onTerminer,
   actionLoading,
 }: RecolteRowProps) {
-  const actions = actionsDemandeRecolte(recolte, { tourneeStatut: recolte.tourneeStatut });
+  // Le backend applique la règle « avant démarrage » ; l'UI n'a que le statut.
+  const actions = actionsDemandeRecolte(recolte);
   const isLoading = actionLoading === recolte.id;
 
   return (
@@ -245,13 +246,6 @@ function RecolteRow({
               <span>
                 Souhaitée : {new Date(recolte.dateSouhaitee).toLocaleDateString('fr-FR')}
               </span>
-              {recolte.datePlanifiee && (
-                <span>
-                  Planifiée : {new Date(recolte.datePlanifiee).toLocaleDateString('fr-FR')}
-                </span>
-              )}
-              {recolte.quantitePrevue && <span>Prévue : {recolte.quantitePrevue} kg</span>}
-              {recolte.quantiteReelle && <span>Réelle : {recolte.quantiteReelle} kg</span>}
               {recolte.motif && <span className="italic">« {recolte.motif} »</span>}
             </div>
           </div>

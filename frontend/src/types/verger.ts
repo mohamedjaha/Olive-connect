@@ -1,10 +1,16 @@
 import type { PaginatedResponse, ApiError, Coordonnees } from './common';
 
-export type StatutVerger = 'EN_ATTENTE' | 'PLANIFIE' | 'EN_COURS' | 'TERMINE' | 'ANNULE';
+/**
+ * Vocabulaire des vergers, aligné sur les enums du backend
+ * (`StatutVerger`, `VergerRequest` / `VergerResponse`).
+ *
+ * - La maturité est un pourcentage (Double, facultatif) : `null` signifie
+ *   « non renseignée » et doit être affiché tel quel, jamais inventé.
+ * - La variété est une chaîne libre côté backend (`variete`).
+ */
+export type StatutVerger = 'DISPONIBLE' | 'COLLECTE_PLANIFIEE' | 'EN_COLLECTE' | 'RECOLTE';
 
 export type TypeOlive = 'CHETOUI' | 'CHEMLELI' | 'PANCHU' | 'ARBEQUINE' | 'AUTRE';
-
-export type Maturite = 'VERTE' | 'MI_MATURE' | 'MATURE' | 'SURMATURE';
 
 /** Forme minimale d'un verger, telle que le référentiel la renvoie. */
 export interface VergerReferentiel {
@@ -23,7 +29,7 @@ export interface Verger {
   superficie: number;
   typeOlive: TypeOlive;
   localisation: Coordonnees;
-  maturite: Maturite;
+  maturite: number | null;
   statut: StatutVerger;
   rendementDisponible?: number;
   dateCreation: string;
@@ -35,7 +41,7 @@ export interface VergerCreate {
   superficie: number;
   typeOlive: TypeOlive;
   localisation: Coordonnees;
-  maturite?: Maturite;
+  maturite?: number | null;
 }
 
 export interface VergerUpdate {
@@ -43,7 +49,7 @@ export interface VergerUpdate {
   superficie?: number;
   typeOlive?: TypeOlive;
   localisation?: Coordonnees;
-  maturite?: Maturite;
+  maturite?: number | null;
 }
 
 // Re-export common types

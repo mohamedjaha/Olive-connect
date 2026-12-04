@@ -32,20 +32,12 @@ function vergerResponseToVerger(brut: VergerResponseBrut): Verger {
       latitude: brut.localisation.latitude,
       longitude: brut.localisation.longitude,
     },
-    maturite: maturitePourcentageVersEnum(brut.maturite),
+    // La maturité est un pourcentage : `null` = non renseignée, jamais inventé.
+    maturite: brut.maturite ?? null,
     statut: brut.statut as Verger['statut'],
     dateCreation: '',
     dateMaj: '',
   };
-}
-
-/** Convertit un pourcentage de maturité (0-100) en enum frontend. */
-function maturitePourcentageVersEnum(valeur?: number | null): Verger['maturite'] {
-  if (valeur === undefined || valeur === null) return 'VERTE';
-  if (valeur < 25) return 'VERTE';
-  if (valeur < 50) return 'MI_MATURE';
-  if (valeur < 75) return 'MATURE';
-  return 'SURMATURE';
 }
 
 /** Conversion du type frontend `VergerCreate` vers le DTO backend `VergerRequest`. */
@@ -64,19 +56,8 @@ function vergerCreateToRequest(data: VergerCreate): {
       longitude: data.localisation.longitude,
       latitude: data.localisation.latitude,
     },
-    maturite: maturiteEnumVersPourcentage(data.maturite),
+    maturite: data.maturite ?? null,
   };
-}
-
-function maturiteEnumVersPourcentage(valeur?: Verger['maturite']): number | null {
-  if (!valeur) return null;
-  switch (valeur) {
-    case 'VERTE': return 10;
-    case 'MI_MATURE': return 40;
-    case 'MATURE': return 70;
-    case 'SURMATURE': return 90;
-  }
-  return null;
 }
 
 export const vergersApi = {
@@ -115,6 +96,4 @@ export const vergersApi = {
 
   update: (id: string, data: VergerUpdate) =>
     clientHttp.put<VergerResponseBrut>(`/vergers/${id}`, vergerCreateToRequest(data as VergerCreate)).then(vergerResponseToVerger),
-
-  delete: (id: string) => clientHttp.supprimer(`/vergers/${id}`),
 };

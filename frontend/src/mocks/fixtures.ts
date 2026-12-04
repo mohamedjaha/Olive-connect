@@ -1,4 +1,4 @@
-import type { Alerte } from '@/types/alerte';
+﻿import type { Alerte } from '@/types/alerte';
 import type { Recolte } from '@/types/recolte';
 import type { ChefEquipe, Affectation, Tournee } from '@/types/tournee';
 import type { Pressoir } from '@/types/pressoir';
@@ -6,10 +6,10 @@ import type { Ressource } from '@/types/ressource';
 import type { Verger } from '@/types/verger';
 
 /**
- * Jeu de démonstration unique.
+ * Jeu de dÃ©monstration unique.
  *
- * Tous les mocks lisent ces tableaux. Un nom de verger n'est plus inventé dans
- * le handler des tournées : il vient d'ici, comme dans le référentiel réel.
+ * Tous les mocks lisent ces tableaux. Un nom de verger n'est plus inventÃ© dans
+ * le handler des tournÃ©es : il vient d'ici, comme dans le rÃ©fÃ©rentiel rÃ©el.
  */
 
 export const VERGERS: Verger[] = [
@@ -20,8 +20,8 @@ export const VERGERS: Verger[] = [
     superficie: 12.5,
     typeOlive: 'CHETOUI',
     localisation: { latitude: 34.7406, longitude: 10.7603 },
-    maturite: 'MATURE',
-    statut: 'PLANIFIE',
+    maturite: 70,
+    statut: 'COLLECTE_PLANIFIEE',
     rendementDisponible: 4200,
     dateCreation: '2025-10-01T08:00:00Z',
     dateMaj: '2025-11-15T10:30:00Z',
@@ -33,8 +33,8 @@ export const VERGERS: Verger[] = [
     superficie: 8.2,
     typeOlive: 'CHEMLELI',
     localisation: { latitude: 34.71, longitude: 10.78 },
-    maturite: 'MI_MATURE',
-    statut: 'EN_ATTENTE',
+    maturite: 40,
+    statut: 'DISPONIBLE',
     dateCreation: '2025-10-15T09:00:00Z',
     dateMaj: '2025-11-10T14:00:00Z',
   },
@@ -47,16 +47,9 @@ export const RECOLTES: Recolte[] = [
     agriculteurId: 'agr1',
     type: 'PLANIFIEE',
     dateSouhaitee: '2025-11-20',
-    datePlanifiee: '2025-11-20',
-    dateDebut: '2025-11-20T08:00:00Z',
-    dateFin: '2025-11-20T16:00:00Z',
-    motif: 'Maturité optimale',
-    quantitePrevue: 5000,
-    quantiteReelle: 4850,
+    motif: 'MaturitÃ© optimale',
     statut: 'TERMINEE',
-    tourneeId: 't1',
     dateCreation: '2025-11-10T10:00:00Z',
-    dateMaj: '2025-11-20T17:00:00Z',
   },
   {
     id: 'r2',
@@ -64,13 +57,9 @@ export const RECOLTES: Recolte[] = [
     agriculteurId: 'agr1',
     type: 'URGENTE',
     dateSouhaitee: '2025-11-25',
-    datePlanifiee: '2025-11-25',
-    motif: 'Risque de pluies annoncées',
-    quantitePrevue: 3000,
+    motif: 'Risque de pluies annoncÃ©es',
     statut: 'PLANIFIEE',
-    tourneeId: 't2',
     dateCreation: '2025-11-22T14:30:00Z',
-    dateMaj: '2025-11-22T15:00:00Z',
   },
   {
     id: 'r3',
@@ -79,10 +68,8 @@ export const RECOLTES: Recolte[] = [
     type: 'PLANIFIEE',
     dateSouhaitee: '2025-12-01',
     motif: 'Planification normale',
-    quantitePrevue: 2500,
-    statut: 'EN_ATTENTE',
+    statut: 'NOUVELLE',
     dateCreation: '2025-11-20T09:00:00Z',
-    dateMaj: '2025-11-20T09:00:00Z',
   },
 ];
 
@@ -93,14 +80,14 @@ export const ALERTES: Alerte[] = [
     agriculteurId: 'agr1',
     categorie: 'MATURITE',
     description:
-      "Les olives du verger Nord ont atteint leur maturité optimale pour la récolte. Taux d'huile estimé à 22%.",
+      "Les olives du verger Nord ont atteint leur maturitÃ© optimale pour la rÃ©colte. Taux d'huile estimÃ© Ã  22%.",
     localisation: { latitude: 34.7406, longitude: 10.7603 },
     statut: 'TRAITEE',
     dateCreation: '2025-11-10T08:30:00Z',
     dateMaj: '2025-11-10T10:00:00Z',
     dateTraitement: '2025-11-10T10:00:00Z',
     traitePar: 'resp1',
-    commentaireTraitement: 'Récolte planifiée pour le 20/11, tournée T1 créée.',
+    commentaireTraitement: 'RÃ©colte planifiÃ©e pour le 20/11, tournÃ©e T1 crÃ©Ã©e.',
   },
   {
     id: 'a2',
@@ -108,7 +95,7 @@ export const ALERTES: Alerte[] = [
     agriculteurId: 'agr1',
     categorie: 'PROBLEME',
     description:
-      "Présence de mouche de l'olive détectée sur plusieurs arbres. Traitement recommandé sous 48h.",
+      "PrÃ©sence de mouche de l'olive dÃ©tectÃ©e sur plusieurs arbres. Traitement recommandÃ© sous 48h.",
     localisation: { latitude: 34.741, longitude: 10.761 },
     statut: 'EN_COURS',
     dateCreation: '2025-11-22T16:45:00Z',
@@ -120,7 +107,7 @@ export const ALERTES: Alerte[] = [
     vergerId: 'v2',
     agriculteurId: 'agr1',
     categorie: 'MATURITE',
-    description: 'Maturité mi-avancée, surveiller pour récolte dans 2-3 semaines selon météo.',
+    description: 'MaturitÃ© mi-avancÃ©e, surveiller pour rÃ©colte dans 2-3 semaines selon mÃ©tÃ©o.',
     statut: 'NOUVELLE',
     dateCreation: '2025-11-23T09:15:00Z',
     dateMaj: '2025-11-23T09:15:00Z',
@@ -214,7 +201,7 @@ export const RESSOURCES: Ressource[] = [
     id: 'r1',
     nom: 'Tracteur John Deere 5075E',
     categorie: 'TRACTEUR',
-    etat: 'DISPONIBLE',
+    etat: 'OPERATIONNELLE',
     disponible: true,
     version: 1,
     indisponibilites: [],
@@ -223,7 +210,7 @@ export const RESSOURCES: Ressource[] = [
     id: 'r2',
     nom: 'Tracteur New Holland T6.180',
     categorie: 'TRACTEUR',
-    etat: 'DISPONIBLE',
+    etat: 'OPERATIONNELLE',
     disponible: true,
     version: 1,
     indisponibilites: [],
@@ -232,7 +219,7 @@ export const RESSOURCES: Ressource[] = [
     id: 'r3',
     nom: 'Benne 5T - Remorque agricole',
     categorie: 'BENNE',
-    etat: 'DISPONIBLE',
+    etat: 'OPERATIONNELLE',
     disponible: true,
     version: 1,
     indisponibilites: [],
@@ -241,43 +228,43 @@ export const RESSOURCES: Ressource[] = [
     id: 'r4',
     nom: 'Benne 3T - Remorque agricole',
     categorie: 'BENNE',
-    etat: 'DISPONIBLE',
+    etat: 'OPERATIONNELLE',
     disponible: true,
     version: 1,
     indisponibilites: [],
   },
   {
     id: 'r5',
-    nom: 'Équipe de cueillette - Groupe A',
+    nom: 'Ã‰quipe de cueillette - Groupe A',
     categorie: 'OUVRIER',
-    etat: 'DISPONIBLE',
+    etat: 'OPERATIONNELLE',
     disponible: true,
     version: 1,
     indisponibilites: [],
   },
   {
     id: 'r6',
-    nom: 'Équipe de cueillette - Groupe B',
+    nom: 'Ã‰quipe de cueillette - Groupe B',
     categorie: 'OUVRIER',
-    etat: 'DISPONIBLE',
+    etat: 'OPERATIONNELLE',
     disponible: true,
     version: 1,
     indisponibilites: [],
   },
   {
     id: 'r7',
-    nom: 'Filets de récolte (lot de 20)',
+    nom: 'Filets de rÃ©colte (lot de 20)',
     categorie: 'MATERIEL',
-    etat: 'DISPONIBLE',
+    etat: 'OPERATIONNELLE',
     disponible: true,
     version: 1,
     indisponibilites: [],
   },
   {
     id: 'r8',
-    nom: 'Vibrateurs oléicoles (x4)',
+    nom: 'Vibrateurs olÃ©icoles (x4)',
     categorie: 'MATERIEL',
-    etat: 'DISPONIBLE',
+    etat: 'OPERATIONNELLE',
     disponible: true,
     version: 1,
     indisponibilites: [],

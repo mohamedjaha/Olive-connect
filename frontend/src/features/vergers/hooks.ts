@@ -73,10 +73,3 @@ export function useUpdateVerger() {
   });
 }
 
-export function useDeleteVerger() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => vergersApi.delete(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['vergers'] }),
-  });
-}

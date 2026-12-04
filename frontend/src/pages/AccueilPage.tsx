@@ -55,9 +55,11 @@ function useCompteurTolerant<T>(
   cle: string[],
   appel: () => Promise<T>,
   extraire: (donnees: T) => number | null,
+  actif = true,
 ) {
   return useQuery({
     queryKey: cle,
+    enabled: actif,
     queryFn: async (): Promise<T | null> => {
       try {
         return await appel();
@@ -124,8 +126,8 @@ export function AccueilPage() {
 
   const vergers = useCompteurTolerant(
     ['accueil', 'vergers'],
-    () => clientHttp.get<{ totalElements: number }>('/vergers', { params: { size: 1 } }),
-    (d) => d.totalElements,
+    () => clientHttp.get<unknown[]>('/vergers'),
+    (d) => d.length,
   );
   const pressoirs = useCompteurTolerant(
     ['accueil', 'pressoirs'],
@@ -134,22 +136,24 @@ export function AccueilPage() {
   );
   const ressources = useCompteurTolerant(
     ['accueil', 'ressources'],
-    () => clientHttp.get<{ content: unknown[] }>('/ressources', { params: { size: 1 } }),
-    (d) => d.content.length,
+    () => clientHttp.get<unknown[]>('/ressources'),
+    (d) => d.length,
   );
   const tournees = useCompteurTolerant(
     ['accueil', 'tournees'],
-    () => clientHttp.get<{ content: Tournee[] }>('/tournees', { params: { size: 200 } }),
-    (d) => d.content.filter((t) => t.statut === 'PLANIFIEE' || t.statut === 'EN_COURS').length,
+    () => clientHttp.get<Tournee[]>('/tournees'),
+    (d) => d.filter((t) => t.statut === 'PLANIFIEE' || t.statut === 'EN_COURS').length,
   );
   const utilisateurs = useCompteurTolerant(
     ['accueil', 'utilisateurs'],
     () => clientHttp.get<unknown[]>('/users'),
     (d) => d.length,
+    estAdmin,
   );
   const dernierImport = useQuery({
     queryKey: ['accueil', 'import'],
     queryFn: () => importsApi.statut(),
+    enabled: estAdmin,
     retry: false,
     staleTime: 30_000,
   });

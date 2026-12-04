@@ -1,4 +1,4 @@
-import type { Maturite, StatutVerger, TypeOlive } from '@/types/verger';
+import type { StatutVerger, TypeOlive } from '@/types/verger';
 import type { StatutRecolte, TypeRecolte } from '@/types/recolte';
 import type { CategorieAlerte, StatutAlerte } from '@/types/alerte';
 import type {
@@ -15,12 +15,14 @@ import type { QualiteOlive, StatutReception } from '@/types/reception';
  */
 
 export const LIBELLE_STATUT_VERGER: Record<StatutVerger, string> = {
-  EN_ATTENTE: 'En attente',
-  PLANIFIE: 'Planifié',
-  EN_COURS: 'En cours',
-  TERMINE: 'Terminé',
-  ANNULE: 'Annulé',
+  DISPONIBLE: 'Disponible',
+  COLLECTE_PLANIFIEE: 'Collecte planifiée',
+  EN_COLLECTE: 'En collecte',
+  RECOLTE: 'Récolté',
 };
+
+/** Variétés proposées dans les formulaires (chaîne libre côté backend). */
+export const VARIETES_OLIVE: TypeOlive[] = ['CHETOUI', 'CHEMLELI', 'PANCHU', 'ARBEQUINE', 'AUTRE'];
 
 export const LIBELLE_TYPE_OLIVE: Record<TypeOlive, string> = {
   CHETOUI: 'Chétoui',
@@ -30,20 +32,18 @@ export const LIBELLE_TYPE_OLIVE: Record<TypeOlive, string> = {
   AUTRE: 'Autre',
 };
 
-export const LIBELLE_MATURITE: Record<Maturite, string> = {
-  VERTE: 'Verte',
-  MI_MATURE: 'Mi-mature',
-  MATURE: 'Mature',
-  SURMATURE: 'Surmature',
-};
+/** Affiche la maturité en pourcentage ; `null` = non renseignée. */
+export function libelleMaturite(maturite: number | null | undefined): string {
+  if (maturite === null || maturite === undefined) return 'Non renseignée';
+  return `${Math.round(maturite)} %`;
+}
 
 export const LIBELLE_STATUT_RECOLTE: Record<StatutRecolte, string> = {
-  EN_ATTENTE: 'En attente',
+  NOUVELLE: 'Nouvelle',
   PLANIFIEE: 'Planifiée',
   EN_COURS: 'En cours',
   TERMINEE: 'Terminée',
   ANNULEE: 'Annulée',
-  RECUE: 'Reçue',
 };
 
 export const LIBELLE_TYPE_RECOLTE: Record<TypeRecolte, string> = {

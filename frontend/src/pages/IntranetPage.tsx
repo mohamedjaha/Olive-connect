@@ -24,10 +24,9 @@ import type {
 } from '@/types/ressource';
 import type { Tournee, TourneeCreate } from '@/types/tournee';
 import {
-  LIBELLE_MATURITE,
+  libelleMaturite,
   LIBELLE_STATUT_TOURNEE,
   LIBELLE_STATUT_VERGER,
-  LIBELLE_TYPE_OLIVE,
   LIBELLE_TYPE_RESSOURCE,
 } from '@/domain/libelles';
 import { VARIANTE_STATUT_TOURNEE, VARIANTE_STATUT_VERGER } from '@/components/ui/Badge';
@@ -56,15 +55,15 @@ type Modale =
   | null;
 
 const VARIANTE_ETAT_RESSOURCE: Record<EtatRessource, BadgeVariant> = {
-  DISPONIBLE: 'green',
-  INDISPONIBLE: 'error',
-  EN_PANNE: 'accent',
+  OPERATIONNELLE: 'green',
+  EN_MAINTENANCE: 'accent',
+  HORS_SERVICE: 'error',
 };
 
-const LIBELLE_ETAT_RESSOURCE: Record<EtatRessource, string> = {
-  DISPONIBLE: 'Disponible',
-  INDISPONIBLE: 'Indisponible',
-  EN_PANNE: 'En panne',
+const LIBELLE_ETAT_RESSOURCE_LOCAL: Record<EtatRessource, string> = {
+  OPERATIONNELLE: 'Opérationnelle',
+  EN_MAINTENANCE: 'En maintenance',
+  HORS_SERVICE: 'Hors service',
 };
 
 function messageErreur(erreur: unknown): string | null {
@@ -153,13 +152,13 @@ export function IntranetPage() {
       key: 'typeOlive',
       header: 'Variété',
       hideOnMobile: true,
-      render: (v) => LIBELLE_TYPE_OLIVE[v.typeOlive],
+      render: (v) => v.typeOlive,
     },
     {
       key: 'maturite',
       header: 'Maturité',
       hideOnMobile: true,
-      render: (v) => LIBELLE_MATURITE[v.maturite],
+      render: (v) => libelleMaturite(v.maturite),
     },
     {
       key: 'statut',
@@ -200,7 +199,7 @@ export function IntranetPage() {
       header: 'État',
       render: (r) => (
         <Badge variant={VARIANTE_ETAT_RESSOURCE[r.etat]}>
-          {LIBELLE_ETAT_RESSOURCE[r.etat]}
+          {LIBELLE_ETAT_RESSOURCE_LOCAL[r.etat]}
         </Badge>
       ),
     },

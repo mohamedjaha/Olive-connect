@@ -1,4 +1,5 @@
 import { clientHttp } from './client';
+import { paginerLocalement } from './pagination';
 import type {
   Recolte,
   RecolteCreate,
@@ -30,7 +31,6 @@ function demandeResponseToRecolte(brut: DemandeRecolteResponseBrut): Recolte {
     statut: brut.statut as Recolte['statut'],
     motif: brut.motif ?? undefined,
     dateCreation: brut.dateCreation,
-    dateMaj: '',
   };
 }
 
@@ -50,6 +50,10 @@ function recolteCreateToRequest(data: RecolteCreate): {
 }
 
 export const recoltesApi = {
+  /**
+   * `GET /api/demandes` renvoie la liste complète (`List`, pas de `Page<T>`
+   * côté backend). Le filtrage et la pagination sont appliqués ici.
+   */
   list: (params?: {
     page?: number;
     size?: number;
@@ -57,13 +61,23 @@ export const recoltesApi = {
     agriculteurId?: string;
     statut?: string;
     type?: string;
-  }) => clientHttp.get<PaginatedResponse<DemandeRecolteResponseBrut>>('/demandes', params).then((page) => ({
-    content: page.content.map(demandeResponseToRecolte),
-    totalElements: page.totalElements,
-    totalPages: page.totalPages,
-    number: page.number,
-    size: page.size,
-  })),
+  }) =>
+    clientHttp.get<DemandeRecolteResponseBrut[]>('/demandes').then((bruts) => {
+      let demandes = bruts.map(demandeResponseToRecolte);
+      if (params?.vergerId) {
+        demandes = demandes.filter((d) => d.vergerId === params.vergerId);
+      }
+      if (params?.agriculteurId) {
+        demandes = demandes.filter((d) => d.agriculteurId === params.agriculteurId);
+      }
+      if (params?.statut) {
+        demandes = demandes.filter((d) => d.statut === params.statut);
+      }
+      if (params?.type) {
+        demandes = demandes.filter((d) => d.type === params.type);
+      }
+      return paginerLocalement(demandes, params?.page, params?.size) as PaginatedResponse<Recolte>;
+    }),
 
   get: (id: string) =>
     clientHttp.get<DemandeRecolteResponseBrut>(`/demandes/${id}`).then(demandeResponseToRecolte),
@@ -74,15 +88,19 @@ export const recoltesApi = {
   update: (id: string, data: RecolteUpdate) =>
     clientHttp.put<DemandeRecolteResponseBrut>(`/demandes/${id}`, recolteCreateToRequest(data as RecolteCreate)).then(demandeResponseToRecolte),
 
-  annuler: (id: string, motif?: string) =>
-    clientHttp.post<Recolte>(`/demandes/${id}/annuler`, { motif }).then(demandeResponseToRecolte),
+  /** Transition backend `PUT /{id}/annuler` (aucun corps attendu). */
+  annuler: (id: string, _motif?: string) =>
+    clientHttp.put<Recolte>(`/demandes/${id}/annuler`, {}).then(demandeResponseToRecolte),
 
+  /** Transition backend `PUT /{id}/planifier` (une demande à la fois). */
   planifier: (data: RecoltePlanification) =>
-    clientHttp.post<{ tourneeId: string }>('/demandes/planifier', data),
+    clientHttp.put<Recolte>(`/demandes/${data.recolteId}/planifier`, {}).then(demandeResponseToRecolte),
 
+  /** Transition backend `PUT /{id}/demarrer`. */
   demarrer: (id: string) =>
-    clientHttp.post<Recolte>(`/demandes/${id}/demarrer`).then(demandeResponseToRecolte),
+    clientHttp.put<Recolte>(`/demandes/${id}/demarrer`, {}).then(demandeResponseToRecolte),
 
-  terminer: (id: string, quantiteReelle: number) =>
-    clientHttp.post<Recolte>(`/demandes/${id}/terminer`, { quantiteReelle }).then(demandeResponseToRecolte),
+  /** Transition backend `PUT /{id}/terminer` (aucun corps attendu). */
+  terminer: (id: string, _quantiteReelle?: number) =>
+    clientHttp.put<Recolte>(`/demandes/${id}/terminer`, {}).then(demandeResponseToRecolte),
 };

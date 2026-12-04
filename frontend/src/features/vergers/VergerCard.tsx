@@ -1,20 +1,17 @@
 import { Card, CardContent, CardFooter } from '@/components/ui/Card';
-import { Badge, VARIANTE_MATURITE, VARIANTE_STATUT_VERGER } from '@/components/ui/Badge';
+import { Badge, VARIANTE_STATUT_VERGER } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { LIBELLE_MATURITE, LIBELLE_STATUT_VERGER, LIBELLE_TYPE_OLIVE } from '@/domain/libelles';
+import { libelleMaturite, LIBELLE_STATUT_VERGER } from '@/domain/libelles';
 import type { Verger } from '@/types/verger';
 
 interface VergerCardProps {
   verger: Verger;
   onEdit: (v: Verger) => void;
-  onDelete: (v: Verger) => void;
   onView: (v: Verger) => void;
 }
 
-export function VergerCard({ verger, onEdit, onDelete, onView }: VergerCardProps) {
+export function VergerCard({ verger, onEdit, onView }: VergerCardProps) {
   const statutVariant = VARIANTE_STATUT_VERGER[verger.statut];
-  const maturiteVariant = VARIANTE_MATURITE[verger.maturite];
-  const typeLabel = LIBELLE_TYPE_OLIVE[verger.typeOlive];
 
   return (
     <Card variant="entry" padding="none" className="overflow-hidden">
@@ -34,7 +31,7 @@ export function VergerCard({ verger, onEdit, onDelete, onView }: VergerCardProps
               </div>
               <div>
                 <span className="label">Variété</span>
-                <span className="value">{typeLabel}</span>
+                <span className="value">{verger.typeOlive}</span>
               </div>
               <div>
                 <span className="label">Superficie</span>
@@ -43,8 +40,8 @@ export function VergerCard({ verger, onEdit, onDelete, onView }: VergerCardProps
               <div>
                 <span className="label">Maturité</span>
                 <span className="value">
-                  <Badge variant={maturiteVariant} size="sm">
-                    {LIBELLE_MATURITE[verger.maturite]}
+                  <Badge variant={verger.maturite === null ? 'muted' : 'green'} size="sm">
+                    {libelleMaturite(verger.maturite)}
                   </Badge>
                 </span>
               </div>
@@ -66,7 +63,7 @@ export function VergerCard({ verger, onEdit, onDelete, onView }: VergerCardProps
         <div className="flex flex-col sm:flex-row items-end justify-end gap-2 w-full">
           <Button variant="ghost" size="sm" className="w-full sm:w-auto" onClick={() => onView(verger)}>Voir</Button>
           <Button variant="secondary" size="sm" className="w-full sm:w-auto" onClick={() => onEdit(verger)}>Modifier</Button>
-          <Button variant="danger" size="sm" className="w-full sm:w-auto" onClick={() => onDelete(verger)}>Supprimer</Button>
+          <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => onEdit(verger)}>Modifier</Button>
         </div>
       </CardFooter>
     </Card>

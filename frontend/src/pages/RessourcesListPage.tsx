@@ -27,9 +27,9 @@ const CATEGORIE_OPTIONS = [
 
 const ETAT_OPTIONS = [
   { value: '', label: 'Tous les états' },
-  { value: 'DISPONIBLE', label: 'Disponible' },
-  { value: 'INDISPONIBLE', label: 'Indisponible' },
-  { value: 'EN_PANNE', label: 'En panne' },
+  { value: 'OPERATIONNELLE', label: 'Opérationnelle' },
+  { value: 'EN_MAINTENANCE', label: 'En maintenance' },
+  { value: 'HORS_SERVICE', label: 'Hors service' },
 ];
 
 export function RessourcesListPage() {
@@ -144,7 +144,7 @@ export function RessourcesListPage() {
                             {ressource.nom}
                           </span>
                           <Badge variant="default">{LIBELLE_CATEGORIE_RESSOURCE[ressource.categorie]}</Badge>
-                          <Badge variant={ressource.etat === 'DISPONIBLE' ? 'green' : 'error'}>
+                          <Badge variant={ressource.etat === 'OPERATIONNELLE' ? 'green' : 'error'}>
                             {LIBELLE_ETAT_RESSOURCE[ressource.etat]}
                           </Badge>
                         </div>
