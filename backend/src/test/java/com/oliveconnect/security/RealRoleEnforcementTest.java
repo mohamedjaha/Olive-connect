@@ -1,11 +1,15 @@
 package com.oliveconnect.security;
 
 import com.oliveconnect.model.DemandeRecolte;
+import com.oliveconnect.model.EtapeCollecte;
+import com.oliveconnect.model.Tournee;
 import com.oliveconnect.model.Utilisateur;
 import com.oliveconnect.model.Verger;
 import com.oliveconnect.model.enums.Role;
 import com.oliveconnect.model.enums.StatutDemande;
+import com.oliveconnect.model.enums.StatutTournee;
 import com.oliveconnect.repository.DemandeRecolteRepository;
+import com.oliveconnect.repository.TourneeRepository;
 import com.oliveconnect.repository.UtilisateurRepository;
 import com.oliveconnect.repository.VergerRepository;
 import org.bson.types.ObjectId;
@@ -26,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.anyString;
@@ -53,6 +58,7 @@ class RealRoleEnforcementTest {
     @Autowired UtilisateurRepository utilisateurs;
     @Autowired VergerRepository vergers;
     @Autowired DemandeRecolteRepository demandes;
+    @Autowired TourneeRepository tournees;
     @Autowired MongoTemplate mongo;
 
     @MockBean
@@ -174,6 +180,9 @@ class RealRoleEnforcementTest {
         DemandeRecolte aPlanifier = demande(StatutDemande.NOUVELLE);
         DemandeRecolte aDemarrer = demande(StatutDemande.PLANIFIEE);
         DemandeRecolte aTerminer = demande(StatutDemande.EN_COURS);
+        // Audit C4 : la tournee est la source de verite du cycle demande.
+        tournee(StatutTournee.PLANIFIEE);
+        tournee(StatutTournee.TERMINEE);
         connecter(responsable);
         mvc.perform(get("/api/demandes").header("Authorization", "Bearer jeton")).andExpect(status().isOk());
         mvc.perform(get("/api/demandes/" + nouvelle.getId()).header("Authorization", "Bearer jeton"))
@@ -215,5 +224,20 @@ class RealRoleEnforcementTest {
                 .dateSouhaitee(LocalDate.now().plusDays(10)).dateCreation(Instant.now())
                 .statut(statut).motif("Test").agriculteurId(agriculteur.getId())
                 .vergerId(verger.getId()).build());
+    }
+
+    /** Audit C4 : tournee couvrant le verger, affectee au chef d'equipe de test. */
+    private Tournee tournee(StatutTournee statut) {
+        return tournees.insert(Tournee.builder()
+                .dateDebut(Instant.parse("2030-12-01T08:00:00Z"))
+                .dateFin(Instant.parse("2030-12-01T18:00:00Z"))
+                .statut(statut)
+                .chefEquipeId(chef.getId())
+                .etapes(List.of(EtapeCollecte.builder()
+                        .vergerId(verger.getId()).ordre(1)
+                        .avancement(statut == StatutTournee.TERMINEE ? 100.0 : 0.0)
+                        .quantiteRecolteeKg(0.0).build()))
+                .version(1L)
+                .build());
     }
 }

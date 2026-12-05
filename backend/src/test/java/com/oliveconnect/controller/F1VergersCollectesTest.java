@@ -1,11 +1,15 @@
 package com.oliveconnect.controller;
 
 import com.oliveconnect.model.DemandeRecolte;
+import com.oliveconnect.model.EtapeCollecte;
+import com.oliveconnect.model.Tournee;
 import com.oliveconnect.model.Utilisateur;
 import com.oliveconnect.model.Verger;
 import com.oliveconnect.model.enums.Role;
 import com.oliveconnect.model.enums.StatutDemande;
+import com.oliveconnect.model.enums.StatutTournee;
 import com.oliveconnect.repository.DemandeRecolteRepository;
+import com.oliveconnect.repository.TourneeRepository;
 import com.oliveconnect.repository.UtilisateurRepository;
 import com.oliveconnect.repository.VergerRepository;
 import org.junit.jupiter.api.*;
@@ -19,6 +23,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -47,6 +53,7 @@ class F1VergersCollectesTest {
     @Autowired UtilisateurRepository utilisateurRepository;
     @Autowired VergerRepository vergerRepository;
     @Autowired DemandeRecolteRepository demandeRecolteRepository;
+    @Autowired TourneeRepository tourneeRepository;
     @Autowired MongoTemplate mongo;
 
     private Utilisateur agriculteurA;
@@ -70,6 +77,7 @@ class F1VergersCollectesTest {
     void reinitialiserDonnees() {
         demandeRecolteRepository.deleteAll();
         vergerRepository.deleteAll();
+        tourneeRepository.deleteAll();
         creerVerger("Verger A 1", agriculteurA);
         creerVerger("Verger A 2", agriculteurA);
         creerVerger("Verger B 1", agriculteurB);
@@ -107,6 +115,21 @@ class F1VergersCollectesTest {
     private JwtRequestPostProcessor jeton(Utilisateur utilisateur) {
         return jwt().authorities(new SimpleGrantedAuthority("ROLE_" + utilisateur.getRole().name()))
                 .jwt(j -> j.claim("email", utilisateur.getEmail()).claim("email_verified", true));
+    }
+
+    /** Audit C4 : une tournee couvrant le verger, source de verite du cycle demande. */
+    private Tournee creerTournee(Verger verger, Utilisateur chef, StatutTournee statut) {
+        return tourneeRepository.insert(Tournee.builder()
+                .dateDebut(Instant.parse("2030-12-01T08:00:00Z"))
+                .dateFin(Instant.parse("2030-12-01T18:00:00Z"))
+                .statut(statut)
+                .chefEquipeId(chef.getId())
+                .etapes(List.of(EtapeCollecte.builder()
+                        .vergerId(verger.getId()).ordre(1)
+                        .avancement(statut == StatutTournee.TERMINEE ? 100.0 : 0.0)
+                        .quantiteRecolteeKg(0.0).build()))
+                .version(1L)
+                .build());
     }
 
     private String vergerJson(String nom, double superficie, double longitude, double latitude) {
@@ -304,10 +327,14 @@ class F1VergersCollectesTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("PLANIFIEE"));
         mvc.perform(put("/api/demandes/" + id + "/planifier").with(jeton(responsable)))
                 .andExpect(status().isConflict());
+        // Audit C4 : demarrer exige une tournee active couvrant le verger.
+        creerTournee(a1, chefEquipe, StatutTournee.PLANIFIEE);
         mvc.perform(put("/api/demandes/" + id + "/demarrer").with(jeton(responsable)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("EN_COURS"));
         mvc.perform(put("/api/demandes/" + id + "/demarrer").with(jeton(responsable)))
                 .andExpect(status().isConflict());
+        // Terminer exige une tournee TERMINEE couvrant le verger.
+        creerTournee(a1, chefEquipe, StatutTournee.TERMINEE);
         mvc.perform(put("/api/demandes/" + id + "/terminer").with(jeton(chefEquipe)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("TERMINEE"));
         mvc.perform(put("/api/demandes/" + id + "/terminer").with(jeton(chefEquipe)))
@@ -371,6 +398,7 @@ class F1VergersCollectesTest {
         // Apres demarrage : modification et annulation refusees.
         DemandeRecolte enCours = creerDemande(agriculteurA, a1, StatutDemande.PLANIFIEE);
         String id2 = enCours.getId().toHexString();
+        creerTournee(a1, chefEquipe, StatutTournee.PLANIFIEE);
         mvc.perform(put("/api/demandes/" + id2 + "/demarrer").with(jeton(responsable))).andExpect(status().isOk());
         mvc.perform(put("/api/demandes/" + id2).with(jeton(agriculteurA))
                         .contentType(MediaType.APPLICATION_JSON).content(nouvelleDate))

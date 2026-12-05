@@ -2,18 +2,22 @@ package com.oliveconnect.security;
 
 import com.oliveconnect.model.Alerte;
 import com.oliveconnect.model.DemandeRecolte;
+import com.oliveconnect.model.EtapeCollecte;
 import com.oliveconnect.model.Notification;
+import com.oliveconnect.model.Tournee;
 import com.oliveconnect.model.Utilisateur;
 import com.oliveconnect.model.Verger;
 import com.oliveconnect.model.enums.Role;
 import com.oliveconnect.model.enums.StatutAlerte;
 import com.oliveconnect.model.enums.StatutDemande;
+import com.oliveconnect.model.enums.StatutTournee;
 import com.oliveconnect.model.enums.TypeAlerte;
 import com.oliveconnect.model.enums.TypeDemande;
 import com.oliveconnect.model.enums.TypeNotification;
 import com.oliveconnect.repository.AlerteRepository;
 import com.oliveconnect.repository.DemandeRecolteRepository;
 import com.oliveconnect.repository.NotificationRepository;
+import com.oliveconnect.repository.TourneeRepository;
 import com.oliveconnect.repository.UtilisateurRepository;
 import com.oliveconnect.repository.VergerRepository;
 import org.bson.types.ObjectId;
@@ -65,6 +69,7 @@ class SecurityAuditTest {
     @Autowired UtilisateurRepository utilisateurs;
     @Autowired VergerRepository vergers;
     @Autowired DemandeRecolteRepository demandes;
+    @Autowired TourneeRepository tournees;
     @Autowired AlerteRepository alertes;
     @Autowired NotificationRepository notifications;
     @Autowired MongoTemplate mongo;
@@ -113,6 +118,19 @@ class SecurityAuditTest {
                 .type(TypeDemande.PLANIFIEE).dateSouhaitee(LocalDate.now().plusDays(15))
                 .dateCreation(Instant.now()).statut(statut).motif("Audit")
                 .agriculteurId(agriculteur.getId()).vergerId(verger.getId()).build());
+    }
+
+    /** Audit C4 : tournee couvrant le verger, affectee au chef d'equipe de test. */
+    private Tournee tournee(Verger verger, StatutTournee statut) {
+        return tournees.insert(Tournee.builder()
+                .dateDebut(Instant.now()).dateFin(Instant.now().plusSeconds(86400))
+                .statut(statut).chefEquipeId(chef.getId())
+                .etapes(List.of(EtapeCollecte.builder()
+                        .vergerId(verger.getId()).ordre(1)
+                        .avancement(statut == StatutTournee.TERMINEE ? 100.0 : 0.0)
+                        .quantiteRecolteeKg(0.0).build()))
+                .version(1L)
+                .build());
     }
 
     private Alerte alerte(Utilisateur auteur, Verger verger, StatutAlerte statut) {
@@ -285,6 +303,10 @@ class SecurityAuditTest {
             DemandeRecolte d = demande(agriculteurA, vergerA, StatutDemande.NOUVELLE);
             appel("PUT", "/api/demandes/" + d.getId() + "/planifier", jeton(u), null).andExpect(status().isOk());
         }
+        // Audit C4 : la tournee est la source de verite — tournees de couverture
+        // active (demarrage) et terminee (terminaison), affectees au chef.
+        tournee(vergerA, StatutTournee.PLANIFIEE);
+        tournee(vergerA, StatutTournee.TERMINEE);
         for (Utilisateur u : List.of(responsable, chef, admin)) {
             DemandeRecolte d = demande(agriculteurA, vergerA, StatutDemande.PLANIFIEE);
             appel("PUT", "/api/demandes/" + d.getId() + "/demarrer", jeton(u), null).andExpect(status().isOk());
