@@ -3,10 +3,13 @@ package com.oliveconnect.service;
 import com.oliveconnect.dto.DemandeRecolteRequest;
 import com.oliveconnect.dto.DemandeRecolteResponse;
 import com.oliveconnect.model.DemandeRecolte;
+import com.oliveconnect.model.Tournee;
 import com.oliveconnect.model.Verger;
 import com.oliveconnect.model.enums.StatutDemande;
+import com.oliveconnect.model.enums.StatutTournee;
 import com.oliveconnect.notification.CollectePlanifieeEvent;
 import com.oliveconnect.repository.DemandeRecolteRepository;
+import com.oliveconnect.repository.TourneeRepository;
 import com.oliveconnect.repository.UtilisateurRepository;
 import com.oliveconnect.repository.VergerRepository;
 import com.oliveconnect.security.UtilisateurAuthentifie;
@@ -29,7 +32,10 @@ import java.util.Set;
  *   ANNULEE possible tant que la collecte n'est pas demarree ;
  * - modification et annulation refuses apres le demarrage (EN_COURS) ;
  * - l'agriculteur consulte, modifie ou annule sa demande avant le demarrage ;
- *   le responsable de collecte examine les demandes (F1.3).
+ *   le responsable de collecte examine les demandes (F1.3) ;
+ * - la tournee est la source de verite (audit C4) : demarrer exige une tournee
+ *   active couvrant le verger, terminer exige une tournee terminee, et un chef
+ *   d'equipe n'agit que sur les tournees qui lui sont affectees.
  */
 @Service
 public class DemandeRecolteService {
@@ -41,17 +47,20 @@ public class DemandeRecolteService {
     private final DemandeRecolteRepository demandeRecolteRepository;
     private final VergerRepository vergerRepository;
     private final UtilisateurRepository utilisateurRepository;
+    private final TourneeRepository tourneeRepository;
     private final UtilisateurAuthentifie utilisateurAuthentifie;
     private final ApplicationEventPublisher evenements;
 
     public DemandeRecolteService(DemandeRecolteRepository demandeRecolteRepository,
                                  VergerRepository vergerRepository,
                                  UtilisateurRepository utilisateurRepository,
+                                 TourneeRepository tourneeRepository,
                                  UtilisateurAuthentifie utilisateurAuthentifie,
                                  ApplicationEventPublisher evenements) {
         this.demandeRecolteRepository = demandeRecolteRepository;
         this.vergerRepository = vergerRepository;
         this.utilisateurRepository = utilisateurRepository;
+        this.tourneeRepository = tourneeRepository;
         this.utilisateurAuthentifie = utilisateurAuthentifie;
         this.evenements = evenements;
     }
@@ -146,18 +155,71 @@ public class DemandeRecolteService {
         return response;
     }
 
-    /** Transition PLANIFIEE -> EN_COURS : demarrage de la collecte. */
+    /**
+     * Transition PLANIFIEE -> EN_COURS : la tournée est la source de vérité
+     * (audit C4). Un démarrage n'est possible que si une tournée ACTIVE
+     * (PLANIFIEE ou EN_COURS) couvre le verger de la demande, et le chef
+     * d'équipe agissant doit être celui affecté à cette tournée.
+     */
     public DemandeRecolteResponse demarrer(ObjectId demandeId) {
         DemandeRecolte demande = charger(demandeId);
         verifierTransition(demande, StatutDemande.PLANIFIEE, StatutDemande.EN_COURS);
+        Tournee tournee = tourneeCouvrante(demande,
+                Set.of(StatutTournee.PLANIFIEE, StatutTournee.EN_COURS),
+                "Aucune tournee active ne couvre ce verger : planifiez la collecte via une tournee");
+        verifierChefAssigne(tournee);
         return appliquerStatut(demande, StatutDemande.EN_COURS);
     }
 
-    /** Transition EN_COURS -> TERMINEE : fin de collecte. */
+    /**
+     * Transition -> TERMINEE : la quantité et la fin viennent de la tournée
+     * (avancement par verger). Terminer une demande exige qu'une tournée
+     * TERMINEE couvre son verger.
+     */
     public DemandeRecolteResponse terminer(ObjectId demandeId) {
         DemandeRecolte demande = charger(demandeId);
-        verifierTransition(demande, StatutDemande.EN_COURS, StatutDemande.TERMINEE);
+        if (demande.getStatut() != StatutDemande.EN_COURS
+                && demande.getStatut() != StatutDemande.PLANIFIEE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Terminaison refusee : la demande est " + libelle(demande.getStatut()));
+        }
+        Tournee tournee = tourneeCouvrante(demande, Set.of(StatutTournee.TERMINEE),
+                "Terminaison impossible : aucune tournee terminee ne couvre ce verger"
+                        + " (l'avancement de la tournee fait foi)");
+        verifierChefAssigne(tournee);
         return appliquerStatut(demande, StatutDemande.TERMINEE);
+    }
+
+    /**
+     * Tournée couvrant la demande (par le verger de l'étape, ou par
+     * l'identifiant de demande porté par l'étape). Parmi les candidates, on
+     * privilégie celle dont le statut est dans {@code statutsPreferes} ;
+     * à défaut, la plus récente (pour un message d'erreur précis).
+     */
+    private Tournee tourneeCouvrante(DemandeRecolte demande, Set<StatutTournee> statutsPreferes,
+                                     String messageAbsence) {
+        List<Tournee> candidates = tourneeRepository.findByVergerId(demande.getVergerId()).stream()
+                .filter(t -> t.getEtapes() != null && t.getEtapes().stream()
+                        .anyMatch(e -> demande.getId().equals(e.getDemandeId())
+                                || demande.getVergerId().equals(e.getVergerId())))
+                .toList();
+        if (candidates.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, messageAbsence);
+        }
+        return candidates.stream()
+                .filter(t -> statutsPreferes.contains(t.getStatut()))
+                .findFirst()
+                .orElse(candidates.get(candidates.size() - 1));
+    }
+
+    /** Le chef d'équipe agissant doit être celui affecté à la tournée (audit C4). */
+    private void verifierChefAssigne(Tournee tournee) {
+        if (utilisateurAuthentifie.aLeRole("CHEF_EQUIPE")
+                && !utilisateurAuthentifie.identifiant(utilisateurRepository)
+                        .equals(tournee.getChefEquipeId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Cette tournee n'est pas affectee a ce chef d'equipe");
+        }
     }
 
     private DemandeRecolte charger(ObjectId demandeId) {
