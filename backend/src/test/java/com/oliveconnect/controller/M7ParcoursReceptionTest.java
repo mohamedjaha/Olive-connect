@@ -235,8 +235,35 @@ class M7ParcoursReceptionTest {
     }
 
     @Test
-    void idorUnResponsableNeVoitQueLesReceptionsDeSesPressoirs() throws Exception {
-        // Pressoir de responsablePressoir (A) et pressoir d'un autre responsable (B),
+    void c5LaCapaciteNEstJamaisDepassee() throws Exception {
+        String pressoirId = pressoir(admin, corpsPressoir(1000, responsablePressoir));
+        String corps600 = "{\"pressoirId\":\"" + pressoirId
+                + "\",\"poidsPrevuKg\":600,\"origine\":\"Apport direct\"}";
+
+        // Premiere reservation : 600 kg -> OK, capacite restante 400.
+        mvc.perform(post("/api/receptions").with(jeton(responsablePressoir))
+                        .contentType(MediaType.APPLICATION_JSON).content(corps600))
+                .andExpect(status().isCreated());
+
+        // C5 : une seconde reservation de 600 depasserait (1200 > 1000). Le
+        // verifie finale apres insertion annule la seconde et aucun etat
+        // residuel ne subsiste.
+        mvc.perform(post("/api/receptions").with(jeton(responsablePressoir))
+                        .contentType(MediaType.APPLICATION_JSON).content(corps600))
+                .andExpect(status().isConflict());
+
+        mvc.perform(get("/api/receptions").with(jeton(responsablePressoir))
+                        .param("pressoirId", pressoirId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].poidsPrevuKg").value(600.0));
+        mvc.perform(get("/api/pressoirs/" + pressoirId).with(jeton(responsablePressoir)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.capaciteDisponibleKg").value(400.0));
+    }
+
+    @Test
+    void idorUnResponsableNeVoitQueLesReceptionsDeSesPressoirs() throws Exception {        // Pressoir de responsablePressoir (A) et pressoir d'un autre responsable (B),
         // chacun avec une reception EN_ATTENTE.
         String pressoirA = pressoir(admin, corpsPressoir(10000, responsablePressoir));
         String pressoirB = pressoir(admin, corpsPressoir(10000, autreResponsable));

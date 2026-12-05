@@ -83,7 +83,19 @@ public class ReceptionService {
             throw erreur(HttpStatus.CONFLICT, "Capacite disponible insuffisante");
         }
 
-        return receptions.insert(Reception.builder()
+        // C5 : verrou optimiste sur le pressoir pour serialiser les reservations
+        // concurrentes de capacite (standalone Mongo : pas de @Transactional).
+        Query verrou = new Query(Criteria.where("_id").is(pressoir.getId()));
+        if (pressoir.getVersion() != null) {
+            verrou.addCriteria(Criteria.where("version").is(pressoir.getVersion()));
+        }
+        Pressoir apresVerrou = mongo.findAndModify(verrou, new Update().inc("version", 1),
+                FindAndModifyOptions.options().returnNew(true), Pressoir.class);
+        if (apresVerrou == null) {
+            throw erreur(HttpStatus.CONFLICT, "Pressoir modifie simultanement");
+        }
+
+        Reception inseree = receptions.insert(Reception.builder()
                 .statut(StatutReception.EN_ATTENTE)
                 .pressoirId(pressoir.getId())
                 .poidsPrevuKg(poids)
@@ -91,6 +103,15 @@ public class ReceptionService {
                 .origine(request.getOrigine() == null || request.getOrigine().isBlank()
                         ? null : request.getOrigine().trim())
                 .build());
+
+        // C5 : verifie finale APRES insertion — si la somme en attente depasse
+        // la capacite (concurrence glissee entre controle et ecriture), la
+        // reception est annulee et la capacite jamais depassee.
+        if (pressoirService.capaciteDisponibleKg(pressoir.getId()) < 0) {
+            receptions.delete(inseree);
+            throw erreur(HttpStatus.CONFLICT, "Capacite depassee : reservation annulee");
+        }
+        return inseree;
     }
 
     /** Confirme une reception : poids reel, qualite et notification du responsable. */
@@ -170,6 +191,16 @@ public class ReceptionService {
                 FindAndModifyOptions.options().returnNew(true), Reception.class);
         if (modifiee == null) {
             throw erreur(HttpStatus.CONFLICT, "Reception modifiee simultanement");
+        }
+
+        // C5 : verifie finale apres modification — si la somme en attente
+        // depasse la capacite (concurrence), on remet l'ancien poids.
+        if (pressoirService.capaciteDisponibleKg(pressoir.getId()) < 0) {
+            mongo.updateFirst(
+                    new Query(Criteria.where("_id").is(receptionId).and("statut").is(StatutReception.EN_ATTENTE)),
+                    new Update().set("poidsPrevuKg", reception.getPoidsPrevuKg()),
+                    Reception.class);
+            throw erreur(HttpStatus.CONFLICT, "Capacite depassee : modification annulee");
         }
         return modifiee;
     }

@@ -294,13 +294,23 @@ public class TourneeService {
         // Re-controle apres acquisition du verrou.
         verifierChevauchement(apresVerrou, debut, fin, null, null);
 
-        return affectations.insert(Affectation.builder()
+        Affectation inseree = affectations.insert(Affectation.builder()
                 .debut(debut)
                 .fin(fin)
                 .statut(StatutAffectation.RESERVEE)
                 .tourneeId(tourneeId)
                 .ressourceId(ressourceId)
                 .build());
+
+        // C5 : verifie finale APRES insertion — si une affectation concurrente
+        // s'est glissee entre le controle et l'ecriture, elle apparait ici et la
+        // reservation est annulee (jamais deux reservations qui se chevauchent).
+        if (affectations.existeChevauchementHorsAffectation(ressourceId, debut, fin, inseree.getId())) {
+            affectations.delete(inseree);
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Creneau deja reserve pour cette ressource");
+        }
+        return inseree;
     }
 
     private void verifierChevauchement(Ressource ressource, Instant debut, Instant fin,

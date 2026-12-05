@@ -17,6 +17,8 @@ import java.util.List;
  * responsablesIds : identifiants des responsables du pressoir, sans doublons.
  * La capacite disponible est derivee (capaciteTotaleKg - somme des poidsPrevuKg
  * des receptions EN_ATTENTE) : calculee dans PressoirService, non persistee.
+ * version : verrou optimiste pour serialiser les reservations de capacite
+ * (audit C5 : standalone Mongo, pas de transaction multi-documents).
  */
 @Data
 @Builder
@@ -35,4 +37,6 @@ public class Pressoir {
     private Double capaciteTotaleKg;
 
     private List<ObjectId> responsablesIds;
+
+    private Long version;
 }
