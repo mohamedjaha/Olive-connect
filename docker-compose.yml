@@ -22,14 +22,27 @@ services:
       - mongo_data:/data/db
     networks:
       - web
-    # Port interne uniquement : jamais publié sur Internet.
-    expose:
-      - "27017"
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # C6 : installation automatique des validateurs et index (data/init-db.js).
+  # Service one-shot : s'execute apres que Mongo est sain, uniquement sur une
+  # base vide (le script saute une base deja peuplee, jamais destructif).
+  mongo-init:
+    image: mongo:7
+    container_name: oliveconnect-mongo-init
+    restart: "no"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    volumes:
+      - ./data/init-db.js:/init-db.js:ro
+    networks:
+      - web
+    entrypoint: ["mongosh", "--quiet", "mongodb://mongo:27017/oliveconnect", "/init-db.js"]
 
   backend:
     image: ghcr.io/mohamedjaha/olive-connect/backend:${IMAGE_TAG:-latest}
