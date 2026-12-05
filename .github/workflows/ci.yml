@@ -1,0 +1,135 @@
+# OliveConnect — CI : tests AVANT publication des images (audit : "CI ne teste pas")
+#
+# Chaque push sur main et chaque PR :
+#   1. tests-backend   : MongoDB en service → mvn test (151 tests)
+#   2. tests-frontend  : npm ci → vitest (299 tests) → npm run build
+#   3. images          : construit et pousse les 2 images GHCR
+#                        → UNIQUEMENT si les 2 jobs de tests sont verts.
+#
+# L'image deployee sur la VM est donc toujours issue d'un code teste.
+# NB : le schema MongoDB (validateurs + index) est applique automatiquement
+# par MongoSchemaInitializer au demarrage des tests (voir PR C6).
+# Remplace deploy.yml (l'ancien workflow construisait sans tester).
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: {}
+
+env:
+  REGISTRY: ghcr.io
+  BACKEND_IMAGE: ghcr.io/mohamedjaha/olive-connect/backend
+  FRONTEND_IMAGE: ghcr.io/mohamedjaha/olive-connect/frontend
+
+jobs:
+  tests-backend:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 21 + cache Maven
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Tests backend (151)
+        run: mvn -B -f backend/pom.xml test
+
+      - name: Rapports de test (en cas d'echec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: backend/target/surefire-reports/
+          retention-days: 7
+
+  tests-frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node 20 + cache npm
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installation (npm ci)
+        run: npm ci --legacy-peer-deps
+
+      - name: Tests frontend (vitest)
+        run: npx vitest run --reporter=dot
+
+      - name: Build de production
+        run: npm run build
+
+      - name: Rapports de test (en cas d'echec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitest-reports
+          path: frontend/test-results/
+          retention-days: 7
+
+  images:
+    needs: [tests-backend, tests-frontend]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Connexion a GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Image frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/nginx.Dockerfile
+          push: true
+          tags: |
+            ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
+            ${{ env.FRONTEND_IMAGE }}:latest
+          build-args: |
+            VITE_GOOGLE_CLIENT_ID=${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+            VITE_MAPBOX_TOKEN=${{ secrets.VITE_MAPBOX_TOKEN }}
+            VITE_AUTH_MODE=${{ vars.VITE_AUTH_MODE }}
+            VITE_ENABLE_MOCKS=${{ vars.VITE_ENABLE_MOCKS }}
+
+      - name: Image backend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/backend.Dockerfile
+          push: true
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+            ${{ env.BACKEND_IMAGE }}:latest
