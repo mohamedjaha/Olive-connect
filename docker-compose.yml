@@ -40,6 +40,7 @@ services:
         condition: service_healthy
     volumes:
       - ./data/init-db.js:/init-db.js:ro
+      - ./data/init-db-config.json:/init-db-config.json:ro
     networks:
       - web
     entrypoint: ["mongosh", "--quiet", "mongodb://mongo:27017/oliveconnect", "/init-db.js"]

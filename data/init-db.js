@@ -1,51 +1,41 @@
-// OliveConnect - Initialisation MongoDB
-// Milestone 1
+// OliveConnect - Initialisation MongoDB (validateurs + index)
 //
-// Audit C6 : ce script est execute automatiquement au `docker compose up`
-// par le service one-shot `mongo-init`. Il n'est actif que sur une base VIDE
-// (jamais destructif) : sur une base deja peuplee il ne fait que signaler.
+// Source de verite unique : data/init-db-config.json (partagee avec les tests
+// backend via MongoSchemaInitializer). Ce script est execute automatiquement
+// par le service one-shot `mongo-init` du Compose (audit C6), et peut aussi
+// etre lance a la main :
+//   mongosh --file data/init-db.js  (depuis la racine du depot)
+//
+// Non destructif : sur une base deja peuplee, l'initialisation est sautee.
 
 (function() {
+    var CHEMINS = ['init-db-config.json', 'data/init-db-config.json', '/init-db-config.json'];
+    var config = null;
+    for (var i = 0; i < CHEMINS.length; i++) {
+        try {
+            config = JSON.parse(fs.readFileSync(CHEMINS[i], 'utf8'));
+            break;
+        } catch (e) { /* chemin suivant */ }
+    }
+    if (config === null) {
+        throw new Error('init-db-config.json introuvable (mount Compose ou cwd=data)');
+    }
+    config = config.collections;
+
     if (db.getCollectionNames().length > 0) {
         print('Base deja initialisee (' + db.getCollectionNames().length
             + ' collections) : initialisation sautee, aucune donnee touchee.');
         return;
     }
 
-    var config = EJSON.parse("[{\"name\":\"demandes\",\"options\":{\"validator\":{\"$jsonSchema\":{\"bsonType\":\"object\",\"required\":[\"agriculteurId\",\"vergerId\",\"type\",\"dateSouhaitee\",\"dateCreation\",\"statut\"],\"properties\":{\"agriculteurId\":{\"bsonType\":\"objectId\"},\"vergerId\":{\"bsonType\":\"objectId\"},\"type\":{\"bsonType\":\"string\",\"enum\":[\"PLANIFIEE\",\"URGENTE\"]},\"dateSouhaitee\":{\"bsonType\":\"date\"},\"dateCreation\":{\"bsonType\":\"date\"},\"statut\":{\"bsonType\":\"string\",\"enum\":[\"NOUVELLE\",\"PLANIFIEE\",\"EN_COURS\",\"TERMINEE\",\"ANNULEE\"]},\"motif\":{\"bsonType\":\"string\"}}}},\"validationLevel\":\"strict\",\"validationAction\":\"error\"},\"indexes\":[]},{\"name\":\"alertes\",\"options\":{\"validator\":{\"$jsonSchema\":{\"bsonType\":\"object\",\"required\":[\"auteurId\",\"vergerId\",\"type\",\"description\",\"localisation\",\"dateCreation\",\"statut\",\"historique\"],\"properties\":{\"auteurId\":{\"bsonType\":\"objectId\"},\"vergerId\":{\"bsonType\":\"objectId\"},\"type\":{\"bsonType\":\"string\",\"enum\":[\"MATURITE\",\"PROBLEME\"]},\"description\":{\"bsonType\":\"string\",\"minLength\":1},\"localisation\":{\"bsonType\":\"object\",\"required\":[\"type\",\"coordinates\"],\"properties\":{\"type\":{\"enum\":[\"Point\"]},\"coordinates\":{\"bsonType\":\"array\",\"minItems\":2,\"maxItems\":2,\"items\":[{\"bsonType\":[\"double\",\"int\",\"long\"],\"minimum\":-180,\"maximum\":180},{\"bsonType\":[\"double\",\"int\",\"long\"],\"minimum\":-90,\"maximum\":90}]}}},\"dateCreation\":{\"bsonType\":\"date\"},\"statut\":{\"bsonType\":\"string\",\"enum\":[\"NOUVELLE\",\"EN_COURS\",\"TRAITEE\"]},\"historique\":{\"bsonType\":\"array\",\"items\":{\"bsonType\":\"object\",\"required\":[\"auteurId\",\"date\",\"ancienStatut\",\"nouveauStatut\"],\"properties\":{\"auteurId\":{\"bsonType\":\"objectId\"},\"date\":{\"bsonType\":\"date\"},\"ancienStatut\":{\"enum\":[\"NOUVELLE\",\"EN_COURS\",\"TRAITEE\"]},\"nouveauStatut\":{\"enum\":[\"NOUVELLE\",\"EN_COURS\",\"TRAITEE\"]},\"commentaire\":{\"bsonType\":\"string\"}}}}}}},\"validationLevel\":\"strict\",\"validationAction\":\"error\"},\"indexes\":[{\"key\":{\"description\":\"text\"},\"options\":{\"name\":\"idx_alertes_description\",\"weights\":{\"description\":1},\"default_language\":\"french\",\"language_override\":\"language\"}}]},{\"name\":\"tournees\",\"options\":{\"validator\":{\"$and\":[{\"$jsonSchema\":{\"bsonType\":\"object\",\"required\":[\"chefEquipeId\",\"dateDebut\",\"dateFin\",\"statut\",\"etapes\"],\"properties\":{\"chefEquipeId\":{\"bsonType\":\"objectId\"},\"dateDebut\":{\"bsonType\":\"date\"},\"dateFin\":{\"bsonType\":\"date\"},\"dateCreation\":{\"bsonType\":\"date\"},\"statut\":{\"bsonType\":\"string\",\"enum\":[\"PLANIFIEE\",\"EN_COURS\",\"TERMINEE\",\"ANNULEE\"]},\"commentaire\":{\"bsonType\":\"string\"},\"etapes\":{\"bsonType\":\"array\",\"minItems\":1,\"items\":{\"bsonType\":\"object\",\"required\":[\"vergerId\",\"ordre\",\"avancement\",\"quantiteRecolteeKg\"],\"properties\":{\"vergerId\":{\"bsonType\":\"objectId\"},\"demandeId\":{\"bsonType\":\"objectId\"},\"ordre\":{\"bsonType\":\"int\",\"minimum\":1},\"avancement\":{\"bsonType\":[\"double\",\"int\",\"long\"],\"minimum\":0,\"maximum\":100},\"quantiteRecolteeKg\":{\"bsonType\":[\"double\",\"int\",\"long\"],\"minimum\":0},\"dateDebutReelle\":{\"bsonType\":\"date\"},\"dateFinReelle\":{\"bsonType\":\"date\"}}}}}}},{\"$expr\":{\"$lt\":[\"$dateDebut\",\"$dateFin\"]}}]},\"validationLevel\":\"strict\",\"validationAction\":\"error\"},\"indexes\":[]},{\"name\":\"affectations\",\"options\":{\"validator\":{\"$and\":[{\"$jsonSchema\":{\"bsonType\":\"object\",\"required\":[\"tourneeId\",\"ressourceId\",\"debut\",\"fin\",\"statut\"],\"properties\":{\"tourneeId\":{\"bsonType\":\"objectId\"},\"ressourceId\":{\"bsonType\":\"objectId\"},\"debut\":{\"bsonType\":\"date\"},\"fin\":{\"bsonType\":\"date\"},\"dateCreation\":{\"bsonType\":\"date\"},\"statut\":{\"bsonType\":\"string\",\"enum\":[\"RESERVEE\",\"EN_COURS\",\"TERMINEE\",\"ANNULEE\"]}}}},{\"$expr\":{\"$lt\":[\"$debut\",\"$fin\"]}}]},\"validationLevel\":\"strict\",\"validationAction\":\"error\"},\"indexes\":[{\"key\":{\"ressourceId\":1,\"debut\":1,\"fin\":1},\"options\":{\"name\":\"idx_affectations_ressource_creneau\"}}]},{\"name\":\"pressoirs\",\"options\":{\"validator\":{\"$jsonSchema\":{\"bsonType\":\"object\",\"required\":[\"nom\",\"localisation\",\"capaciteTotaleKg\",\"responsablesIds\"],\"properties\":{\"nom\":{\"bsonType\":\"string\",\"minLength\":1},\"localisation\":{\"bsonType\":\"object\",\"required\":[\"type\",\"coordinates\"],\"properties\":{\"type\":{\"enum\":[\"Point\"]},\"coordinates\":{\"bsonType\":\"array\",\"minItems\":2,\"maxItems\":2,\"items\":[{\"bsonType\":[\"double\",\"int\",\"long\"],\"minimum\":-180,\"maximum\":180},{\"bsonType\":[\"double\",\"int\",\"long\"],\"minimum\":-90,\"maximum\":90}]}}},\"capaciteTotaleKg\":{\"bsonType\":[\"double\",\"int\",\"long\"],\"minimum\":0},\"statut\":{\"bsonType\":\"string\",\"enum\":[\"OPERATIONNEL\",\"EN_MAINTENANCE\",\"FERME\"]},\"responsablesIds\":{\"bsonType\":\"array\",\"uniqueItems\":true,\"items\":{\"bsonType\":\"objectId\"}}}}},\"validationLevel\":\"strict\",\"validationAction\":\"error\"},\"indexes\":[]},{\"name\":\"users\",\"options\":{\"validator\":{\"$jsonSchema\":{\"bsonType\":\"object\",\"required\":[\"nom\",\"email\",\"role\",\"actif\",\"prenom\"],\"properties\":{\"nom\":{\"bsonType\":\"string\"},\"email\":{\"bsonType\":\"string\",\"pattern\":\"^[^\\\\s@]+@[^\\\\s@]+\\\\.[^\\\\s@]+$\"},\"telephone\":{\"bsonType\":\"string\"},\"role\":{\"bsonType\":\"string\",\"enum\":[\"VISITEUR\",\"AGRICULTEUR\",\"RESPONSABLE_COLLECTE\",\"CHEF_EQUIPE\",\"RESPONSABLE_LOGISTIQUE\",\"RESPONSABLE_PRESSOIR\",\"ADMIN\"]},\"actif\":{\"bsonType\":\"bool\"},\"dateCreation\":{\"bsonType\":\"date\"},\"prenom\":{\"bsonType\":\"string\",\"minLength\":1}}}},\"validationLevel\":\"strict\",\"validationAction\":\"error\"},\"indexes\":[]},{\"name\":\"vergers\",\"options\":{\"validator\":{\"$jsonSchema\":{\"bsonType\":\"object\",\"required\":[\"proprietaireId\",\"nom\",\"superficieHa\",\"variete\",\"localisation\",\"statut\"],\"properties\":{\"proprietaireId\":{\"bsonType\":\"objectId\"},\"nom\":{\"bsonType\":\"string\",\"minLength\":1},\"variete\":{\"bsonType\":\"string\",\"minLength\":1},\"localisation\":{\"bsonType\":\"object\",\"required\":[\"type\",\"coordinates\"],\"properties\":{\"type\":{\"enum\":[\"Point\"]},\"coordinates\":{\"bsonType\":\"array\",\"minItems\":2,\"maxItems\":2,\"items\":[{\"bsonType\":[\"double\",\"int\",\"long\"],\"minimum\":-180,\"maximum\":180},{\"bsonType\":[\"double\",\"int\",\"long\"],\"minimum\":-90,\"maximum\":90}]}}},\"maturite\":{\"bsonType\":[\"double\",\"int\",\"long\"],\"minimum\":0,\"maximum\":100},\"statut\":{\"bsonType\":\"string\",\"enum\":[\"DISPONIBLE\",\"COLLECTE_PLANIFIEE\",\"EN_COLLECTE\",\"RECOLTE\"]},\"superficieHa\":{\"bsonType\":[\"double\",\"int\",\"long\"],\"minimum\":0}}}},\"validationLevel\":\"strict\",\"validationAction\":\"error\"},\"indexes\":[{\"key\":{\"localisation\":\"2dsphere\"},\"options\":{\"name\":\"idx_vergers_localisation\"}}]},{\"name\":\"receptions\",\"options\":{\"validator\":{\"$and\":[{\"$jsonSchema\":{\"bsonType\":\"object\",\"required\":[\"pressoirId\",\"statut\"],\"properties\":{\"pressoirId\":{\"bsonType\":\"objectId\"},\"tourneeId\":{\"bsonType\":\"objectId\"},\"responsableId\":{\"bsonType\":\"objectId\"},\"poidsPrevuKg\":{\"bsonType\":[\"double\",\"int\",\"long\"],\"minimum\":0,\"exclusiveMinimum\":true},\"poidsKg\":{\"bsonType\":[\"double\",\"int\",\"long\"],\"minimum\":0,\"exclusiveMinimum\":true},\"qualite\":{\"bsonType\":\"string\",\"enum\":[\"BONNE\",\"MOYENNE\",\"MAUVAISE\"]},\"dateReception\":{\"bsonType\":\"date\"},\"dateCreation\":{\"bsonType\":\"date\"},\"statut\":{\"bsonType\":\"string\",\"enum\":[\"EN_ATTENTE\",\"CONFIRMEE\",\"ANNULEE\"]},\"origine\":{\"bsonType\":\"string\",\"minLength\":1},\"commentaire\":{\"bsonType\":\"string\"}}}},{\"$or\":[{\"tourneeId\":{\"$exists\":true}},{\"origine\":{\"$exists\":true}}]},{\"$or\":[{\"statut\":{\"$ne\":\"EN_ATTENTE\"}},{\"poidsPrevuKg\":{\"$exists\":true}}]},{\"$or\":[{\"statut\":{\"$ne\":\"CONFIRMEE\"}},{\"poidsKg\":{\"$exists\":true},\"qualite\":{\"$exists\":true},\"dateReception\":{\"$exists\":true},\"responsableId\":{\"$exists\":true}}]}]},\"validationLevel\":\"strict\",\"validationAction\":\"error\"},\"indexes\":[]},{\"name\":\"mesures_externes\",\"options\":{\"validator\":{\"$and\":[{\"$jsonSchema\":{\"bsonType\":\"object\",\"required\":[\"source\",\"type\",\"valeur\",\"unite\",\"dateMesure\"],\"properties\":{\"source\":{\"bsonType\":\"string\",\"minLength\":1},\"type\":{\"bsonType\":\"string\",\"enum\":[\"TEMPERATURE\",\"HUMIDITE\",\"PRECIPITATION\",\"MATURITE\",\"CAPACITE_PRESSOIR\"]},\"valeur\":{\"bsonType\":[\"double\",\"int\",\"long\"]},\"unite\":{\"bsonType\":\"string\",\"enum\":[\"°C\",\"%\",\"mm\",\"kg\"]},\"dateMesure\":{\"bsonType\":\"date\"},\"dateImport\":{\"bsonType\":\"date\"},\"vergerId\":{\"bsonType\":\"objectId\"},\"pressoirId\":{\"bsonType\":\"objectId\"},\"localisation\":{\"bsonType\":\"object\",\"required\":[\"type\",\"coordinates\"],\"properties\":{\"type\":{\"enum\":[\"Point\"]},\"coordinates\":{\"bsonType\":\"array\",\"minItems\":2,\"maxItems\":2,\"items\":[{\"bsonType\":[\"double\",\"int\",\"long\"],\"minimum\":-180,\"maximum\":180},{\"bsonType\":[\"double\",\"int\",\"long\"],\"minimum\":-90,\"maximum\":90}]}}}}}},{\"$or\":[{\"type\":\"TEMPERATURE\",\"unite\":\"°C\",\"localisation\":{\"$exists\":true}},{\"type\":\"HUMIDITE\",\"unite\":\"%\",\"valeur\":{\"$gte\":0,\"$lte\":100},\"localisation\":{\"$exists\":true}},{\"type\":\"PRECIPITATION\",\"unite\":\"mm\",\"valeur\":{\"$gte\":0},\"localisation\":{\"$exists\":true}},{\"type\":\"MATURITE\",\"unite\":\"%\",\"valeur\":{\"$gte\":0,\"$lte\":100},\"vergerId\":{\"$exists\":true}},{\"type\":\"CAPACITE_PRESSOIR\",\"unite\":\"kg\",\"valeur\":{\"$gte\":0},\"pressoirId\":{\"$exists\":true}}]},{\"$or\":[{\"dateImport\":{\"$exists\":false}},{\"$expr\":{\"$lte\":[\"$dateMesure\",\"$dateImport\"]}}]},{\"$nor\":[{\"vergerId\":{\"$exists\":true},\"pressoirId\":{\"$exists\":true}},{\"type\":{\"$in\":[\"TEMPERATURE\",\"HUMIDITE\",\"PRECIPITATION\"]},\"pressoirId\":{\"$exists\":true}}]}]},\"validationLevel\":\"strict\",\"validationAction\":\"error\"},\"indexes\":[]},{\"name\":\"ressources\",\"options\":{\"validator\":{\"$and\":[{\"$jsonSchema\":{\"bsonType\":\"object\",\"required\":[\"nom\",\"categorie\",\"etat\",\"indisponibilites\"],\"properties\":{\"nom\":{\"bsonType\":\"string\",\"minLength\":1},\"categorie\":{\"bsonType\":\"string\",\"enum\":[\"OUVRIER\",\"TRACTEUR\",\"BENNE\",\"MATERIEL\"]},\"etat\":{\"bsonType\":\"string\",\"enum\":[\"OPERATIONNELLE\",\"EN_MAINTENANCE\",\"HORS_SERVICE\"]},\"indisponibilites\":{\"bsonType\":\"array\",\"items\":{\"bsonType\":\"object\",\"required\":[\"debut\",\"fin\"],\"properties\":{\"debut\":{\"bsonType\":\"date\"},\"fin\":{\"bsonType\":\"date\"}}}}}}},{\"$expr\":{\"$cond\":[{\"$isArray\":\"$indisponibilites\"},{\"$allElementsTrue\":[{\"$map\":{\"input\":\"$indisponibilites\",\"as\":\"creneau\",\"in\":{\"$lt\":[\"$$creneau.debut\",\"$$creneau.fin\"]}}}]},false]}}]},\"validationLevel\":\"strict\",\"validationAction\":\"error\"},\"indexes\":[]},{\"name\":\"notifications\",\"options\":{\"validator\":{\"$and\":[{\"$jsonSchema\":{\"bsonType\":\"object\",\"required\":[\"destinataireId\",\"type\",\"message\",\"dateCreation\",\"lu\",\"objetId\"],\"properties\":{\"destinataireId\":{\"bsonType\":\"objectId\"},\"type\":{\"bsonType\":\"string\",\"enum\":[\"COLLECTE_PLANIFIEE\",\"ALERTE_CREEE\",\"TOURNEE_AFFECTEE\",\"RECEPTION_CONFIRMEE\"]},\"message\":{\"bsonType\":\"string\",\"minLength\":1},\"dateCreation\":{\"bsonType\":\"date\"},\"lu\":{\"bsonType\":\"bool\"},\"dateLecture\":{\"bsonType\":\"date\"},\"objetId\":{\"bsonType\":\"objectId\"}}}},{\"$or\":[{\"dateLecture\":{\"$exists\":false}},{\"lu\":true}]}]},\"validationLevel\":\"strict\",\"validationAction\":\"error\"},\"indexes\":[]}]");
-
     config.forEach(function(c) {
         var r = db.createCollection(c.name, c.options);
         if (r.ok !== 1) throw new Error(c.name);
-        c.indexes.forEach(function(i) {
-            db.getCollection(c.name).createIndex(i.key, i.options);
+        c.indexes.forEach(function(idx) {
+            db.getCollection(c.name).createIndex(idx.key, idx.options);
         });
         print(c.name + ' : OK');
     });
-    db.users.createIndex(
-    { email: 1 },
-    {
-        unique: true,
-        name: "idx_users_email_unique"
-    }
-    );
-
-    // M4 - Index geospatial des alertes
-    db.alertes.createIndex(
-        { localisation: "2dsphere" },
-        { name: "idx_alertes_localisation" }
-    );
-
-    // M7 - Index des pressoirs
-    db.pressoirs.createIndex(
-        { responsablesIds: 1 },
-        { name: "idx_pressoirs_responsables" }
-    );
-
-    db.receptions.createIndex(
-        { pressoirId: 1, statut: 1 },
-        { name: "idx_receptions_pressoir_statut" }
-    );
 
     print('INITIALISATION TERMINEE');
 })();
