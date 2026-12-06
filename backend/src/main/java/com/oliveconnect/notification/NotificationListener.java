@@ -4,6 +4,7 @@ import com.oliveconnect.model.Notification;
 import com.oliveconnect.model.Utilisateur;
 import com.oliveconnect.model.Verger;
 import com.oliveconnect.model.enums.Role;
+import com.oliveconnect.model.enums.StatutTournee;
 import com.oliveconnect.model.enums.TypeDemande;
 import com.oliveconnect.model.enums.TypeNotification;
 import com.oliveconnect.repository.NotificationRepository;
@@ -93,6 +94,59 @@ public class NotificationListener {
     public void surTourneeAffectee(TourneeAffecteeEvent evenement) {
         enregistrer(evenement.chefEquipeId(), TypeNotification.TOURNEE_AFFECTEE,
                 evenement.tourneeId(), "Une tournee vous a ete affectee.");
+    }
+
+    /**
+     * Tournee creee : les proprietaires des vergers visites sont informes
+     * (deduplique : un proprietaire avec 2 vergers dans la meme tournee
+     * recoit UNE notification citant les deux vergers).
+     */
+    @EventListener
+    public void surTourneeCreee(TourneeCreeeEvent evenement) {
+        var parProprietaire = new java.util.LinkedHashMap<ObjectId, StringBuilder>();
+        for (ObjectId vergerId : evenement.vergersIds()) {
+            vergerRepository.findById(vergerId).ifPresent(verger -> {
+                parProprietaire
+                        .computeIfAbsent(verger.getProprietaireId(),
+                                k -> new StringBuilder())
+                        .append(parProprietaire.get(verger.getProprietaireId()).length() == 0
+                                ? verger.getNom() : ", " + verger.getNom());
+            });
+        }
+        var periode = " du " + evenement.dateDebut() + " au " + evenement.dateFin();
+        for (var entree : parProprietaire.entrySet()) {
+            enregistrer(entree.getKey(), TypeNotification.TOURNEE_CREEE,
+                    evenement.tourneeId(),
+                    "Une collecte est planifiee sur votre verger "
+                            + entree.getValue() + periode + ".");
+        }
+    }
+
+    /**
+     * Avancement mis a jour par le chef d'equipe : le proprietaire du verger
+     * suit sa recolte au fil de l'eau (message dedie a la terminaison).
+     */
+    @EventListener
+    public void surAvancementMaj(AvancementMajEvent evenement) {
+        String nomVerger = vergerRepository.findById(evenement.vergerId())
+                .map(Verger::getNom).orElse(evenement.vergerId().toHexString());
+        String message;
+        if (evenement.statutTournee() == StatutTournee.TERMINEE) {
+            message = "La recolte de votre verger " + nomVerger
+                    + " est terminee"
+                    + (evenement.quantiteRecolteeKg() != null
+                            ? " (" + evenement.quantiteRecolteeKg() + " kg)." : ".");
+        } else {
+            message = "Avancement de la recolte sur votre verger " + nomVerger
+                    + " : " + Math.round(evenement.avancement()) + " %"
+                    + (evenement.quantiteRecolteeKg() != null
+                            ? " (" + evenement.quantiteRecolteeKg() + " kg)." : ".");
+        }
+        vergerRepository.findById(evenement.vergerId())
+                .map(Verger::getProprietaireId)
+                .ifPresent(proprietaireId ->
+                        enregistrer(proprietaireId, TypeNotification.AVANCEMENT_RECOLTE,
+                                evenement.vergerId(), message));
     }
 
     @EventListener

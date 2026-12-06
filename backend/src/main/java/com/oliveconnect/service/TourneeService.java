@@ -12,7 +12,9 @@ import com.oliveconnect.model.enums.EtatRessource;
 import com.oliveconnect.model.enums.Role;
 import com.oliveconnect.model.enums.StatutAffectation;
 import com.oliveconnect.model.enums.StatutTournee;
+import com.oliveconnect.notification.AvancementMajEvent;
 import com.oliveconnect.notification.TourneeAffecteeEvent;
+import com.oliveconnect.notification.TourneeCreeeEvent;
 import com.oliveconnect.repository.AffectationRepository;
 import com.oliveconnect.repository.RessourceRepository;
 import com.oliveconnect.repository.TourneeRepository;
@@ -149,18 +151,30 @@ public class TourneeService {
             throw exception;
         }
 
-        // 3. M5 : notification du chef d'equipe affecte.
+        // 3. M5 : notification du chef d'equipe affecte, et des proprietaires
+        // des vergers visites (une collecte est organisee sur LEUR verger).
         evenements.publishEvent(new TourneeAffecteeEvent(tournee.getId(), chef.getId()));
+        evenements.publishEvent(new TourneeCreeeEvent(tournee.getId(),
+                tournee.getEtapes().stream().map(EtapeCollecte::getVergerId).toList(),
+                tournee.getDateDebut(), tournee.getDateFin()));
         return tournee;
     }
 
     public List<Tournee> lister(StatutTournee statut, ObjectId chefEquipeId) {
-        authentifie.identifiant(utilisateurs);
+        ObjectId moi = authentifie.identifiant(utilisateurs);
         List<Tournee> resultat = tournees.findAll();
         if (estChef()) {
-            ObjectId moi = authentifie.identifiant(utilisateurs);
             resultat = resultat.stream()
                     .filter(t -> moi.equals(t.getChefEquipeId()))
+                    .toList();
+        } else if (authentifie.aLeRole("AGRICULTEUR")) {
+            // Un agriculteur ne voit que les tournees qui passent par SES
+            // vergers (lecture seule : suivi de la recolte de ses vergers).
+            List<ObjectId> mesVergers = vergers.findByProprietaireId(moi).stream()
+                    .map(com.oliveconnect.model.Verger::getId).toList();
+            resultat = resultat.stream()
+                    .filter(t -> t.getEtapes() != null && t.getEtapes().stream()
+                            .anyMatch(e -> mesVergers.contains(e.getVergerId())))
                     .toList();
         } else if (!authentifie.aLeRole("RESPONSABLE_COLLECTE") && !authentifie.aLeRole("ADMIN")
                 && !authentifie.aLeRole("RESPONSABLE_LOGISTIQUE")) {
@@ -254,6 +268,11 @@ public class TourneeService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Tournee modifiee simultanement");
         }
+
+        // M5 : le proprietaire du verger suit sa recolte au fil de l'eau
+        // (a chaque mise a jour, termine incluse).
+        evenements.publishEvent(new AvancementMajEvent(vergerId, avancement,
+                request.getQuantiteRecolteeKg(), miseAJour.getStatut()));
         return miseAJour;
     }
 
@@ -350,6 +369,18 @@ public class TourneeService {
         if (estChef() && !authentifie.identifiant(utilisateurs).equals(tournee.getChefEquipeId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Cette tournee n'est pas affectee a ce chef d'equipe");
+        }
+        if (authentifie.aLeRole("AGRICULTEUR")) {
+            // Lecture de suivi : les tournees qui passent par SES vergers.
+            ObjectId moi = authentifie.identifiant(utilisateurs);
+            List<ObjectId> mesVergers = vergers.findByProprietaireId(moi).stream()
+                    .map(com.oliveconnect.model.Verger::getId).toList();
+            boolean concerne = tournee.getEtapes() != null && tournee.getEtapes().stream()
+                    .anyMatch(e -> mesVergers.contains(e.getVergerId()));
+            if (!concerne) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Tournee d'un autre verger");
+            }
         }
     }
 

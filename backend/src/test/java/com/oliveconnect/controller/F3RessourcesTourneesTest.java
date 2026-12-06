@@ -363,8 +363,11 @@ class F3RessourcesTourneesTest {
                 .andExpect(status().isOk());
         mvc.perform(get("/api/tournees/" + id).with(jeton(chef2)))
                 .andExpect(status().isForbidden());
+        // Audit suivi recolte : l'agriculteur proprietaire du verger visite
+        // lit les tournees de SES vergers (ici, la tournee creee ci-dessus).
         mvc.perform(get("/api/tournees").with(jeton(agriculteur)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/tournees/" + id).with(jeton(responsable)))
                 .andExpect(status().isOk());
 

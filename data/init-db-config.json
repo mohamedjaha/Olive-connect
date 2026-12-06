@@ -1107,7 +1107,9 @@
                       "ALERTE_CREEE",
                       "TOURNEE_AFFECTEE",
                       "RECEPTION_CONFIRMEE",
-                      "DEMANDE_CREEE"
+                      "DEMANDE_CREEE",
+                      "TOURNEE_CREEE",
+                      "AVANCEMENT_RECOLTE"
                     ]
                   },
                   "message": {
