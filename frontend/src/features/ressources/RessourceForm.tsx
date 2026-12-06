@@ -4,7 +4,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { Input } from '@/components/ui/Input';
-import { ressourceSchema, type RessourceForm as Valeurs } from './schemas';
+import { ressourceSchema, ressourceVersRequete, type RessourceForm as Valeurs } from './schemas';
 import type { Ressource, RessourceCreate } from '@/types/ressource';
 
 interface Props {
@@ -48,17 +48,12 @@ export function RessourceForm({ ressource, onSubmit, isLoading, onAnnuler }: Pro
     name: 'indisponibilites',
   });
 
-  const soumettre = (valeurs: Valeurs) => {
-    const donnees: RessourceCreate = {
-      nom: valeurs.nom,
-      categorie: valeurs.categorie,
-      etat: valeurs.etat,
-      indisponibilites: (valeurs.indisponibilites ?? []).map((c) => ({
-        debut: c.debut,
-        fin: c.fin,
-      })),
-    };
-    return onSubmit(donnees);
+  const soumettre = async (valeurs: Valeurs) => {
+    try {
+      await onSubmit(ressourceVersRequete(valeurs));
+    } catch (erreur) {
+      form.setError('root', { message: erreur instanceof Error ? erreur.message : 'Enregistrement impossible' });
+    }
   };
 
   return (
@@ -140,6 +135,9 @@ export function RessourceForm({ ressource, onSubmit, isLoading, onAnnuler }: Pro
         </div>
       </fieldset>
 
+      {form.formState.errors.root?.message && (
+        <p role="alert" style={{ color: 'var(--color-error)' }}>{form.formState.errors.root.message}</p>
+      )}
       <div className="flex justify-end gap-2 pt-4">
         <Button type="button" variant="ghost" onClick={onAnnuler ?? (() => form.reset())}>
           Annuler

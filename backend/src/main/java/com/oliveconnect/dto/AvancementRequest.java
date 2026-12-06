@@ -30,6 +30,7 @@ public class AvancementRequest {
             requiredMode = Schema.RequiredMode.REQUIRED)
     private Double avancement;
 
+    @DecimalMin(value = "0", message = "La quantite recoltee doit etre >= 0")
     @Schema(description = "Quantite recoltee sur l'etape en kg (facultatif)", example = "320.5")
     private Double quantiteRecolteeKg;
 

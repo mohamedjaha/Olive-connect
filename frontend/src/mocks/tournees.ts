@@ -119,7 +119,7 @@ export const tourneesHandlers = [
     if (index === -1) return erreur(404, 'TournÃ©e introuvable');
 
     const tournee = toutes[index];
-    if (tournee.version !== body.version) {
+    if (body.version !== undefined && tournee.version !== body.version) {
       return erreur(409, 'Conflit de version : la tournÃ©e a Ã©tÃ© modifiÃ©e par un autre utilisateur');
     }
 
@@ -140,7 +140,9 @@ export const tourneesHandlers = [
       ...tournee,
       etapes,
       avancementGlobal,
-      version: tournee.version + 1,
+      statut: etapes.every((e) => e.avancement === 100) ? 'TERMINEE'
+        : avancementGlobal > 0 || tournee.statut === 'TERMINEE' ? 'EN_COURS' : tournee.statut,
+      version: (tournee.version ?? 0) + 1,
     };
     ecrire(CLEFS.tournees, toutes);
     return HttpResponse.json(toutes[index]);

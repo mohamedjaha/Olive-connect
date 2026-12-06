@@ -74,7 +74,7 @@ export function useDemarrerRecolte() {
 export function useTerminerRecolte() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, quantiteReelle }: { id: string; quantiteReelle: number }) => recoltesApi.terminer(id, quantiteReelle),
+    mutationFn: ({ id }: { id: string }) => recoltesApi.terminer(id),
     onSuccess: (_, { id }) => {
       qc.invalidateQueries({ queryKey: ['recoltes'] });
       qc.invalidateQueries({ queryKey: ['recoltes', id] });

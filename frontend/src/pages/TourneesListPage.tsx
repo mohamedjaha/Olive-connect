@@ -15,6 +15,8 @@ import { TourneeForm } from '@/features/tournees/TourneeForm';
 import { useListeFiltrable } from '@/features/listes/useListeFiltrable';
 import { useRoleAccess } from '@/auth/SessionContext';
 import { LIBELLE_STATUT_TOURNEE } from '@/domain/libelles';
+import { ChefEquipeView } from './ChefEquipeView';
+import { INTERVALLE_NOTIFICATIONS_MS, useHistoriqueNotifications } from '@/features/notifications/hooks';
 
 const STATUT_OPTIONS = [
   { value: '', label: 'Tous les statuts' },
@@ -25,22 +27,32 @@ const STATUT_OPTIONS = [
 ];
 
 export function TourneesListPage() {
+  const estChef = useRoleAccess(['CHEF_EQUIPE']);
+  return estChef ? <ChefEquipeView /> : <TourneesConsultation />;
+}
+
+function TourneesConsultation() {
   const navigate = useNavigate();
   const liste = useListeFiltrable({ statut: '', chefEquipeId: '' }, 20);
   // L'agriculteur consulte en lecture seule (suivi de la recolte de ses vergers) :
   // ni bouton de creation, ni filtre par chef.
   const peutCreer = useRoleAccess(['RESPONSABLE_COLLECTE', 'ADMIN']);
+  const estAgriculteur = useRoleAccess(['AGRICULTEUR']);
+  const historique = useHistoriqueNotifications(estAgriculteur);
+  const actualites = (historique.data ?? []).filter((n) =>
+    n.type === 'AVANCEMENT_RECOLTE' || n.type === 'TOURNEE_CREEE').slice(0, 5);
 
-  const { data } = useTournees({
+  const { data, isPending, isError } = useTournees({
     page: liste.page,
     size: liste.taille,
     statut: liste.filtres.statut || undefined,
     chefEquipeId: liste.filtres.chefEquipeId || undefined,
+    refetchInterval: estAgriculteur ? INTERVALLE_NOTIFICATIONS_MS : undefined,
   });
 
   const createTourneeMutation = useCreateTournee();
 
-  const { data: chefsData = [] } = useChefsEquipe();
+  const { data: chefsData = [] } = useChefsEquipe(peutCreer);
 
   const tournees = data?.content ?? [];
   const totalPages = data?.totalPages ?? 0;
@@ -49,8 +61,12 @@ export function TourneesListPage() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
 
   const handleCreate = async (donnees: Parameters<typeof createTourneeMutation.mutateAsync>[0]) => {
-    await createTourneeMutation.mutateAsync(donnees);
-    setCreateModalOpen(false);
+    try {
+      await createTourneeMutation.mutateAsync(donnees);
+      setCreateModalOpen(false);
+    } catch {
+      // L'erreur de la mutation est affichée dans la modale.
+    }
   };
 
   return (
@@ -60,23 +76,49 @@ export function TourneesListPage() {
           <Button variant="ghost" size="sm" onClick={() => navigate('/vergers')}>
             <ChevronLeft className="w-4 h-4 mr-1" /> Vergers
           </Button>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Tournées</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+            {peutCreer ? 'Tournées' : 'Mes tournées de récolte'}
+          </h1>
         </div>
         {peutCreer && (
           <Button
-            onClick={() => setCreateModalOpen(true)}
+            onClick={() => {
+              createTourneeMutation.reset();
+              setCreateModalOpen(true);
+            }}
             disabled={createTourneeMutation.isPending}
             className="flex items-center gap-2 whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" aria-hidden="true" /> Nouvelle tournée
+              <Plus className="w-4 h-4" aria-hidden="true" /> Nouvelle tournée
           </Button>
         )}
       </div>
 
+      {estAgriculteur && (
+        <Card>
+          <CardHeader><CardTitle>Dernières nouvelles de vos récoltes</CardTitle></CardHeader>
+          <CardContent>
+            {historique.isPending ? <p role="status">Chargement des notifications…</p>
+              : historique.isError ? <p role="alert">Impossible de charger les notifications.</p>
+              : actualites.length === 0 ? <p>Aucune nouvelle pour le moment.</p>
+              : <ul className="space-y-2">
+                {actualites.map((n) => (
+                  <li key={n.id} className="flex flex-wrap items-baseline gap-x-3">
+                    <time dateTime={n.dateCreation} className="text-sm" style={{ color: 'var(--color-muted)' }}>
+                      {new Date(n.dateCreation).toLocaleString('fr-FR')}
+                    </time>
+                    <span>{n.message}</span>
+                  </li>
+                ))}
+              </ul>}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4">
           <CardTitle className="flex items-center gap-2">
-            <span>Tournées planifiées</span>
+            <span>Suivi des tournées</span>
             <span className="text-sm font-normal text-gray-500 dark:text-gray-400">
               ({totalElements})
             </span>
@@ -88,7 +130,7 @@ export function TourneesListPage() {
               onChange={(e) => liste.definirFiltre('statut', e.target.value)}
               className="w-40"
             />
-            <Select
+            {peutCreer && <Select
               options={[
                 { value: '', label: 'Tous les chefs' },
                 ...chefsData.map((c) => ({ value: c.id, label: c.nom })),
@@ -96,11 +138,15 @@ export function TourneesListPage() {
               value={liste.filtres.chefEquipeId}
               onChange={(e) => liste.definirFiltre('chefEquipeId', e.target.value)}
               className="w-48"
-            />
+            />}
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          {tournees.length === 0 ? (
+          {isPending ? (
+            <p role="status" className="p-4">Chargement des tournées…</p>
+          ) : isError ? (
+            <p role="alert" className="p-4">Impossible de charger les tournées.</p>
+          ) : tournees.length === 0 ? (
             <div className="py-12 text-center" style={{ color: 'var(--color-muted)' }}>
               Aucune tournée trouvée.
             </div>
@@ -145,14 +191,14 @@ export function TourneesListPage() {
                         {tournee.etapes && tournee.etapes.length > 0 && (
                           <div className="mt-2 flex items-center gap-2 text-sm flex-wrap" style={{ color: 'var(--color-muted)' }}>
                             <span>Vergers :</span>
-                            {tournee.etapes.map((e, i) => (
+                            {tournee.etapes.map((e) => (
                               <span
                                 key={e.vergerId}
                                 className="px-2 py-0.5 rounded"
                                 style={{ background: 'var(--color-paper-3)', color: 'var(--color-ink)' }}
                               >
-                                {e.verger?.nom ?? e.vergerId}
-                                {i < tournee.etapes!.length - 1 ? ',' : ''}
+                                {e.vergerNom ?? e.verger?.nom ?? e.vergerId} · {e.avancement ?? 0} %
+                                {typeof e.quantiteRecolteeKg === 'number' && ` · ${e.quantiteRecolteeKg} kg`}
                               </span>
                             ))}
                           </div>
@@ -198,9 +244,15 @@ export function TourneesListPage() {
         title="Nouvelle tournée"
         size="full"
       >
+        {createTourneeMutation.error && (
+          <p role="alert" className="mb-4" style={{ color: 'var(--color-error)' }}>
+            {createTourneeMutation.error.message}
+          </p>
+        )}
         <TourneeForm
           onSubmit={handleCreate}
           isLoading={createTourneeMutation.isPending}
+          onAnnuler={() => setCreateModalOpen(false)}
         />
       </Modal>
     </div>

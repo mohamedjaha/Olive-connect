@@ -20,7 +20,7 @@ import java.util.List;
  * L'avancement global est derive (moyenne des avancements des etapes) : non persiste.
  */
 @Data
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 @Document(collection = "tournees")

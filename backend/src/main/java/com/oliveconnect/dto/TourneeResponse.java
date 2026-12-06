@@ -9,7 +9,10 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import org.bson.types.ObjectId;
+
 import java.util.List;
+import java.util.Map;
 
 /** Reponse API pour une tournee (F3.2). */
 @Data
@@ -34,6 +37,8 @@ public class TourneeResponse {
     @Schema(description = "ObjectId du chef d'equipe", example = "674a1f2e8c4b5d6e7f8a9b0d")
     private String chefEquipeId;
 
+    private String chefEquipeNom;
+
     @Schema(description = "Avancement global derive (moyenne des etapes)", example = "32.75")
     private Double avancementGlobal;
 
@@ -54,6 +59,8 @@ public class TourneeResponse {
         @Schema(description = "ObjectId du verger", example = "674a1f2e8c4b5d6e7f8a9b0c")
         private String vergerId;
 
+        private String vergerNom;
+
         @Schema(description = "Ordre de passage", example = "1")
         private Integer ordre;
 
@@ -67,10 +74,10 @@ public class TourneeResponse {
         private String demandeId;
     }
 
-    public static TourneeResponse of(Tournee tournee) {
+    public static TourneeResponse of(Tournee tournee, Map<ObjectId, String> nomsVergers, String chefEquipeNom) {
         List<EtapeResponse> etapes = tournee.getEtapes() == null
                 ? List.of()
-                : tournee.getEtapes().stream().map(TourneeResponse::etape).toList();
+                : tournee.getEtapes().stream().map(e -> etape(e, nomsVergers.get(e.getVergerId()))).toList();
         double moyenne = etapes.isEmpty() ? 0.0 : etapes.stream()
                 .mapToDouble(e -> e.getAvancement() == null ? 0.0 : e.getAvancement())
                 .average().orElse(0.0);
@@ -80,15 +87,17 @@ public class TourneeResponse {
                 .dateFin(tournee.getDateFin() == null ? null : tournee.getDateFin().toString())
                 .statut(tournee.getStatut())
                 .chefEquipeId(tournee.getChefEquipeId() == null ? null : tournee.getChefEquipeId().toHexString())
+                .chefEquipeNom(chefEquipeNom)
                 .avancementGlobal(moyenne)
                 .version(tournee.getVersion())
                 .etapes(etapes)
                 .build();
     }
 
-    private static EtapeResponse etape(EtapeCollecte etape) {
+    private static EtapeResponse etape(EtapeCollecte etape, String nom) {
         return EtapeResponse.builder()
                 .vergerId(etape.getVergerId() == null ? null : etape.getVergerId().toHexString())
+                .vergerNom(nom)
                 .ordre(etape.getOrdre())
                 .avancement(etape.getAvancement())
                 .quantiteRecolteeKg(etape.getQuantiteRecolteeKg())

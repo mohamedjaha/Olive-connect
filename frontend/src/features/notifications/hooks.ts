@@ -32,6 +32,16 @@ export function useNotifications() {
   });
 }
 
+export function useHistoriqueNotifications(enabled: boolean) {
+  const prete = useApiPrete();
+  return useQuery({
+    queryKey: ['notifications', 'historique'],
+    queryFn: notificationsApi.list,
+    enabled: prete && enabled,
+    refetchInterval: INTERVALLE_NOTIFICATIONS_MS,
+  });
+}
+
 export function useMarquerNotificationLue() {
   const qc = useQueryClient();
   const cle = ['notifications', 'non-lues'];
@@ -45,6 +55,7 @@ export function useMarquerNotificationLue() {
         precedentes?.filter((notification) => notification.id !== id),
       );
       void qc.invalidateQueries({ queryKey: cle });
+      void qc.invalidateQueries({ queryKey: ['notifications', 'historique'] });
     },
   });
 }

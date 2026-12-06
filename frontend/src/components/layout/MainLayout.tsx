@@ -10,7 +10,7 @@ const navigation = [
   { name: 'Vergers', href: '/vergers', icon: TreePine, roles: ['AGRICULTEUR', 'RESPONSABLE_COLLECTE'] },
   { name: 'Récoltes', href: '/recoltes', icon: TreePine, roles: ['AGRICULTEUR', 'RESPONSABLE_COLLECTE'] },
   { name: 'Alertes', href: '/alertes', icon: AlertTriangle, roles: ['AGRICULTEUR', 'RESPONSABLE_COLLECTE'] },
-  { name: 'Tournées', href: '/tournees', icon: Truck, roles: ['RESPONSABLE_COLLECTE', 'CHEF_EQUIPE'] },
+  { name: 'Tournées', href: '/tournees', icon: Truck, roles: ['RESPONSABLE_COLLECTE', 'CHEF_EQUIPE', 'AGRICULTEUR', 'ADMIN'] },
   { name: 'Carte', href: '/carte', icon: MapPin, public: true },
   { name: 'Ressources', href: '/ressources', icon: Truck, roles: ['RESPONSABLE_LOGISTIQUE'] },
   { name: 'Pressoirs', href: '/pressoirs', icon: Factory, roles: ['RESPONSABLE_PRESSOIR', 'RESPONSABLE_COLLECTE', 'ADMIN'] },

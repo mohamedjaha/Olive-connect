@@ -2,12 +2,14 @@ package com.oliveconnect.service;
 
 import com.oliveconnect.dto.AvancementRequest;
 import com.oliveconnect.dto.TourneeRequest;
+import com.oliveconnect.dto.TourneeResponse;
 import com.oliveconnect.model.Affectation;
 import com.oliveconnect.model.Creneau;
 import com.oliveconnect.model.EtapeCollecte;
 import com.oliveconnect.model.Ressource;
 import com.oliveconnect.model.Tournee;
 import com.oliveconnect.model.Utilisateur;
+import com.oliveconnect.model.Verger;
 import com.oliveconnect.model.enums.EtatRessource;
 import com.oliveconnect.model.enums.Role;
 import com.oliveconnect.model.enums.StatutAffectation;
@@ -34,7 +36,13 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Planification des tournees de collecte et affectation des ressources
@@ -108,9 +116,14 @@ public class TourneeService {
         }
 
         List<EtapeCollecte> etapes = new ArrayList<>();
+        Set<ObjectId> vergersAjoutes = new HashSet<>();
         int ordreParDefaut = 1;
         for (TourneeRequest.EtapeRequest etape : request.getVergers()) {
             ObjectId vergerId = objectId(etape.getVergerId());
+            if (!vergersAjoutes.add(vergerId)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Un verger ne peut figurer qu'une fois dans la tournee");
+            }
             if (!vergers.existsById(vergerId)) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Verger introuvable");
             }
@@ -170,11 +183,10 @@ public class TourneeService {
         } else if (authentifie.aLeRole("AGRICULTEUR")) {
             // Un agriculteur ne voit que les tournees qui passent par SES
             // vergers (lecture seule : suivi de la recolte de ses vergers).
-            List<ObjectId> mesVergers = vergers.findByProprietaireId(moi).stream()
-                    .map(com.oliveconnect.model.Verger::getId).toList();
+            Set<ObjectId> mesVergers = vergersDe(moi);
             resultat = resultat.stream()
-                    .filter(t -> t.getEtapes() != null && t.getEtapes().stream()
-                            .anyMatch(e -> mesVergers.contains(e.getVergerId())))
+                    .map(t -> limiterAuxVergers(t, mesVergers))
+                    .filter(t -> !t.getEtapes().isEmpty())
                     .toList();
         } else if (!authentifie.aLeRole("RESPONSABLE_COLLECTE") && !authentifie.aLeRole("ADMIN")
                 && !authentifie.aLeRole("RESPONSABLE_LOGISTIQUE")) {
@@ -192,12 +204,52 @@ public class TourneeService {
     }
 
     public Tournee consulter(ObjectId tourneeId) {
-        authentifie.identifiant(utilisateurs);
+        ObjectId moi = authentifie.identifiant(utilisateurs);
         Tournee tournee = tournees.findById(tourneeId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Tournee introuvable"));
+        if (authentifie.aLeRole("AGRICULTEUR")) {
+            Tournee visible = limiterAuxVergers(tournee, vergersDe(moi));
+            if (visible.getEtapes().isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tournee d'un autre verger");
+            }
+            return visible;
+        }
         verifierAcces(tournee);
         return tournee;
+    }
+
+    private Set<ObjectId> vergersDe(ObjectId proprietaire) {
+        return vergers.findByProprietaireId(proprietaire).stream()
+                .map(Verger::getId).collect(Collectors.toSet());
+    }
+
+    private Tournee limiterAuxVergers(Tournee tournee, Set<ObjectId> ids) {
+        List<EtapeCollecte> etapes = tournee.getEtapes() == null ? List.of() : tournee.getEtapes().stream()
+                .filter(e -> ids.contains(e.getVergerId()))
+                .toList();
+        return tournee.toBuilder().etapes(etapes).build();
+    }
+
+    public List<TourneeResponse> reponses(List<Tournee> liste) {
+        Set<ObjectId> idsVergers = new HashSet<>();
+        Set<ObjectId> idsChefs = new HashSet<>();
+        for (Tournee tournee : liste) {
+            if (tournee.getChefEquipeId() != null) idsChefs.add(tournee.getChefEquipeId());
+            if (tournee.getEtapes() != null) {
+                tournee.getEtapes().stream().map(EtapeCollecte::getVergerId)
+                        .filter(Objects::nonNull).forEach(idsVergers::add);
+            }
+        }
+        Map<ObjectId, String> nomsVergers = new HashMap<>();
+        Map<ObjectId, String> nomsChefs = new HashMap<>();
+        vergers.findAllById(idsVergers).forEach(v -> nomsVergers.put(v.getId(), v.getNom()));
+        utilisateurs.findAllById(idsChefs).forEach(u -> nomsChefs.put(u.getId(),
+                java.util.stream.Stream.of(u.getPrenom(), u.getNom()).filter(Objects::nonNull)
+                        .collect(Collectors.joining(" "))));
+        return liste.stream()
+                .map(t -> TourneeResponse.of(t, nomsVergers, nomsChefs.get(t.getChefEquipeId())))
+                .toList();
     }
 
     /**
@@ -205,7 +257,7 @@ public class TourneeService {
      * {@code version} rejette une requete concurrente avec 409.
      */
     public Tournee mettreAJourAvancement(ObjectId tourneeId, AvancementRequest request) {
-        ObjectId appelant = authentifie.identifiant(utilisateurs);
+        authentifie.identifiant(utilisateurs);
         if (!authentifie.aLeRole("CHEF_EQUIPE")
                 && !authentifie.aLeRole("RESPONSABLE_COLLECTE")
                 && !authentifie.aLeRole("ADMIN")) {
@@ -217,7 +269,7 @@ public class TourneeService {
                     "Verger et avancement obligatoires");
         }
         double avancement = request.getAvancement();
-        if (avancement < 0 || avancement > 100) {
+        if (!Double.isFinite(avancement) || avancement < 0 || avancement > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "L'avancement doit etre compris entre 0 et 100");
         }
@@ -226,6 +278,9 @@ public class TourneeService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Tournee introuvable"));
         verifierAcces(tournee);
+        if (tournee.getStatut() == StatutTournee.ANNULEE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette tournee est annulee");
+        }
 
         ObjectId vergerId = objectId(request.getVergerId());
         int index = -1;
@@ -240,6 +295,7 @@ public class TourneeService {
                     "Etape introuvable dans cette tournee");
         }
 
+        EtapeCollecte avant = tournee.getEtapes().get(index);
         Update update = new Update()
                 .set("etapes." + index + ".avancement", avancement)
                 .inc("version", 1);
@@ -247,12 +303,13 @@ public class TourneeService {
             update.set("etapes." + index + ".quantiteRecolteeKg", request.getQuantiteRecolteeKg());
         }
         boolean toutTermine = tournee.getEtapes().stream()
-                .mapToDouble(e -> vergerId.equals(e.getVergerId()) ? avancement
+                .mapToDouble(e -> e == avant ? avancement
                         : (e.getAvancement() == null ? 0.0 : e.getAvancement()))
                 .allMatch(a -> a >= 100.0);
         if (toutTermine) {
             update.set("statut", StatutTournee.TERMINEE);
-        } else if (tournee.getStatut() == StatutTournee.PLANIFIEE && avancement > 0) {
+        } else if (tournee.getStatut() == StatutTournee.TERMINEE
+                || (tournee.getStatut() == StatutTournee.PLANIFIEE && avancement > 0)) {
             update.set("statut", StatutTournee.EN_COURS);
         }
 
@@ -271,8 +328,12 @@ public class TourneeService {
 
         // M5 : le proprietaire du verger suit sa recolte au fil de l'eau
         // (a chaque mise a jour, termine incluse).
-        evenements.publishEvent(new AvancementMajEvent(vergerId, avancement,
-                request.getQuantiteRecolteeKg(), miseAJour.getStatut()));
+        EtapeCollecte apres = miseAJour.getEtapes().get(index);
+        if (!Objects.equals(avant.getAvancement(), apres.getAvancement())
+                || !Objects.equals(avant.getQuantiteRecolteeKg(), apres.getQuantiteRecolteeKg())) {
+            evenements.publishEvent(new AvancementMajEvent(tourneeId, vergerId, avancement,
+                    apres.getQuantiteRecolteeKg()));
+        }
         return miseAJour;
     }
 
@@ -369,18 +430,6 @@ public class TourneeService {
         if (estChef() && !authentifie.identifiant(utilisateurs).equals(tournee.getChefEquipeId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Cette tournee n'est pas affectee a ce chef d'equipe");
-        }
-        if (authentifie.aLeRole("AGRICULTEUR")) {
-            // Lecture de suivi : les tournees qui passent par SES vergers.
-            ObjectId moi = authentifie.identifiant(utilisateurs);
-            List<ObjectId> mesVergers = vergers.findByProprietaireId(moi).stream()
-                    .map(com.oliveconnect.model.Verger::getId).toList();
-            boolean concerne = tournee.getEtapes() != null && tournee.getEtapes().stream()
-                    .anyMatch(e -> mesVergers.contains(e.getVergerId()));
-            if (!concerne) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                        "Tournee d'un autre verger");
-            }
         }
     }
 

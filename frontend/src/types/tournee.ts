@@ -22,6 +22,7 @@ export interface Etape {
   debut?: string;
   fin?: string;
   verger?: VergerReferentiel;
+  vergerNom?: string;
 }
 
 /** Corps de création d'une tournée (TourneeRequest). */
@@ -61,7 +62,7 @@ export interface AvancementRequest {
   vergerId: string;
   avancement: number;
   quantiteRecolteeKg?: number;
-  version: number;
+  version?: number;
 }
 
 /** Chef d'équipe (référentiel). */

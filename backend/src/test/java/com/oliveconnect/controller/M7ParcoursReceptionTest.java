@@ -106,15 +106,67 @@ class M7ParcoursReceptionTest {
     }
 
     private String tournee() throws Exception {
+        return tournee(verger);
+    }
+
+    private String tournee(Verger... vergersTournee) throws Exception {
+        String etapes = java.util.Arrays.stream(vergersTournee)
+                .map(v -> "{\"vergerId\":\"" + v.getId().toHexString() + "\"}")
+                .collect(java.util.stream.Collectors.joining(","));
         String corps = "{\"dateDebut\":\"" + DEBUT + "\",\"dateFin\":\"" + FIN + "\","
                 + "\"chefEquipeId\":\"" + chef.getId().toHexString() + "\","
-                + "\"vergers\":[{\"vergerId\":\"" + verger.getId().toHexString() + "\",\"ordre\":1}],"
+                + "\"vergers\":[" + etapes + "],"
                 + "\"ressources\":[]}";
         String reponse = mvc.perform(post("/api/tournees").with(jeton(responsableCollecte))
                         .contentType(MediaType.APPLICATION_JSON).content(corps))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return idDepuis(reponse);
+    }
+
+    @Test
+    void suiviTourneePartageeLimiteLesEtapesEtNotifieSeulementLeProprietaire() throws Exception {
+        Utilisateur voisin = utilisateur(Role.AGRICULTEUR);
+        Utilisateur tiers = utilisateur(Role.AGRICULTEUR);
+        Verger autre = vergers.insert(Verger.builder().nom("Verger voisin").superficieHa(4.0)
+                .variete("Chemlali").statut(StatutVerger.DISPONIBLE)
+                .localisation(new GeoJsonPoint(10.77, 34.76)).proprietaireId(voisin.getId()).build());
+        String id = tournee(verger, autre);
+        String detail = "/api/tournees/" + id;
+        String avancement = "{\"vergerId\":\"" + verger.getId().toHexString()
+                + "\",\"avancement\":100,\"quantiteRecolteeKg\":400}";
+
+        mvc.perform(put(detail + "/avancement").with(jeton(agriculteur))
+                        .contentType(MediaType.APPLICATION_JSON).content(avancement))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(detail + "/avancement").with(jeton(chef)).contentType(MediaType.APPLICATION_JSON)
+                        .content(avancement.replace("\"quantiteRecolteeKg\":400", "\"quantiteRecolteeKg\":-1")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put(detail + "/avancement").with(jeton(chef))
+                        .contentType(MediaType.APPLICATION_JSON).content(avancement))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statut").value("EN_COURS"));
+        mvc.perform(put(detail + "/avancement").with(jeton(chef))
+                        .contentType(MediaType.APPLICATION_JSON).content(avancement))
+                .andExpect(status().isOk());
+
+        mvc.perform(get(detail).with(jeton(agriculteur))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.etapes.length()").value(1))
+                .andExpect(jsonPath("$.etapes[0].vergerNom").value("Verger M7"))
+                .andExpect(jsonPath("$.avancementGlobal").value(100.0));
+        mvc.perform(get("/api/tournees").with(jeton(voisin))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].etapes.length()").value(1))
+                .andExpect(jsonPath("$[0].etapes[0].vergerId").value(autre.getId().toHexString()))
+                .andExpect(jsonPath("$[0].avancementGlobal").value(0.0));
+        mvc.perform(get(detail).with(jeton(tiers))).andExpect(status().isForbidden());
+
+        var suivi = notifications.findByDestinataireIdAndLuFalse(agriculteur.getId()).stream()
+                .filter(n -> n.getType() == TypeNotification.AVANCEMENT_RECOLTE).toList();
+        assertEquals(1, suivi.size());
+        assertEquals(id, suivi.getFirst().getObjetId().toHexString());
+        assertTrue(suivi.getFirst().getMessage().contains("terminee"));
+        assertTrue(notifications.findByDestinataireIdAndLuFalse(voisin.getId()).stream()
+                .noneMatch(n -> n.getType() == TypeNotification.AVANCEMENT_RECOLTE));
     }
 
     @Test

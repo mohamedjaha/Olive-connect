@@ -17,12 +17,14 @@ export function useTournees(params?: {
   chefEquipeId?: string;
   /** Permet de suspendre la lecture (ex. rôle sans accès aux tournées). */
   enabled?: boolean;
+  refetchInterval?: number;
 }) {
   return useQuery({
     queryKey: ['tournees', params],
     queryFn: () => tourneesApi.list(params),
     placeholderData: (prev) => prev,
     enabled: params?.enabled ?? true,
+    refetchInterval: params?.refetchInterval,
   });
 }
 
@@ -54,10 +56,11 @@ export function useMettreAJourAvancement() {
   });
 }
 
-export function useChefsEquipe() {
+export function useChefsEquipe(enabled = true) {
   return useQuery({
     queryKey: ['tournees', 'chefs-equipe'],
     queryFn: () => tourneesApi.chefsEquipe(),
+    enabled,
     staleTime: 5 * 60_000,
   });
 }

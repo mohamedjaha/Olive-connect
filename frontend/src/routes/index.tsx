@@ -36,9 +36,6 @@ const RessourcesListPage = lazy(() =>
 const TourneesListPage = lazy(() =>
   import('@/pages/TourneesListPage').then((m) => ({ default: m.TourneesListPage })),
 );
-const ChefEquipeView = lazy(() =>
-  import('@/pages/ChefEquipeView').then((m) => ({ default: m.ChefEquipeView })),
-);
 const PressoirsListPage = lazy(() =>
   import('@/pages/PressoirsListPage').then((m) => ({ default: m.PressoirsListPage })),
 );
@@ -192,7 +189,7 @@ export const router = createBrowserRouter([
         path: 'chef-equipe',
         element: (
           <ProtectedRoute allowedRoles={['CHEF_EQUIPE']}>
-            <LazyPageWrapper Component={ChefEquipeView} />
+            <Navigate to="/tournees" replace />
           </ProtectedRoute>
         ),
       },

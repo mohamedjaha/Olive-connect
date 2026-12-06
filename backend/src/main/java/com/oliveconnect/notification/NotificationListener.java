@@ -4,7 +4,6 @@ import com.oliveconnect.model.Notification;
 import com.oliveconnect.model.Utilisateur;
 import com.oliveconnect.model.Verger;
 import com.oliveconnect.model.enums.Role;
-import com.oliveconnect.model.enums.StatutTournee;
 import com.oliveconnect.model.enums.TypeDemande;
 import com.oliveconnect.model.enums.TypeNotification;
 import com.oliveconnect.repository.NotificationRepository;
@@ -128,25 +127,18 @@ public class NotificationListener {
      */
     @EventListener
     public void surAvancementMaj(AvancementMajEvent evenement) {
-        String nomVerger = vergerRepository.findById(evenement.vergerId())
-                .map(Verger::getNom).orElse(evenement.vergerId().toHexString());
-        String message;
-        if (evenement.statutTournee() == StatutTournee.TERMINEE) {
-            message = "La recolte de votre verger " + nomVerger
-                    + " est terminee"
-                    + (evenement.quantiteRecolteeKg() != null
-                            ? " (" + evenement.quantiteRecolteeKg() + " kg)." : ".");
-        } else {
-            message = "Avancement de la recolte sur votre verger " + nomVerger
-                    + " : " + Math.round(evenement.avancement()) + " %"
-                    + (evenement.quantiteRecolteeKg() != null
-                            ? " (" + evenement.quantiteRecolteeKg() + " kg)." : ".");
-        }
-        vergerRepository.findById(evenement.vergerId())
-                .map(Verger::getProprietaireId)
-                .ifPresent(proprietaireId ->
-                        enregistrer(proprietaireId, TypeNotification.AVANCEMENT_RECOLTE,
-                                evenement.vergerId(), message));
+        vergerRepository.findById(evenement.vergerId()).ifPresent(verger -> {
+            String message = evenement.avancement() == 100
+                    ? "La recolte de votre verger " + verger.getNom() + " est terminee"
+                    : "Avancement de la recolte sur votre verger " + verger.getNom()
+                            + " : " + java.math.BigDecimal.valueOf(evenement.avancement())
+                                    .stripTrailingZeros().toPlainString() + " %";
+            if (evenement.quantiteRecolteeKg() != null) {
+                message += " (" + evenement.quantiteRecolteeKg() + " kg)";
+            }
+            enregistrer(verger.getProprietaireId(), TypeNotification.AVANCEMENT_RECOLTE,
+                    evenement.tourneeId(), message + ".");
+        });
     }
 
     @EventListener

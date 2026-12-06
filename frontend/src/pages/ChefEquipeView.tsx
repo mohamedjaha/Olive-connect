@@ -11,8 +11,9 @@ import {
   useMettreAJourAvancement,
 } from '@/features/tournees/hooks';
 import { LIBELLE_STATUT_TOURNEE } from '@/domain/libelles';
-import type { AvancementRequest } from '@/types/tournee';
+import type { AvancementRequest, Etape, Tournee } from '@/types/tournee';
 import { useSession } from '@/auth/SessionContext';
+import { ErreurApi } from '@/api/client';
 
 /**
  * Vue Chef d'équipe (M6 F3.3).
@@ -22,67 +23,49 @@ import { useSession } from '@/auth/SessionContext';
  */
 export function ChefEquipeView() {
   const navigate = useNavigate();
-  const { role } = useSession();
-
-  const { data } = useTournees();
-  const mettreAJourAvancement = useMettreAJourAvancement();
-
   const { user } = useSession();
-
-  // Le backend ne renvoie que les tournées du chef connecté ; en mode
-  // démonstration toute la base est renvoyée, on refiltre sur son identifiant.
-  const toutes = data?.content ?? [];
-  const tournees = toutes.some((t: { chefEquipeId?: string }) => t.chefEquipeId === user?.id)
-    ? toutes.filter((t: { chefEquipeId?: string }) => t.chefEquipeId === user?.id)
-    : toutes;
-
-  const [modaleId, setModaleId] = useState<string | null>(null);
-  const [modaleEtapeIndex, setModaleEtapeIndex] = useState<number | null>(null);
+  const [page, setPage] = useState(0);
+  const { data, isPending, isError, refetch } = useTournees({
+    page,
+    size: 20,
+    chefEquipeId: user?.id,
+    enabled: Boolean(user?.id),
+  });
+  const mettreAJourAvancement = useMettreAJourAvancement();
+  const tournees = data?.content ?? [];
+  const [selection, setSelection] = useState<{ tournee: Tournee; etape: Etape } | null>(null);
   const [avancement, setAvancement] = useState<string>('');
   const [quantite, setQuantite] = useState<string>('');
 
-  if (role !== 'CHEF_EQUIPE') {
-    return (
-      <div className="max-w-xl mx-auto text-center py-16">
-        <p className="text-lg text-gray-600 dark:text-gray-300">
-          Accès réservé au chef d'équipe.
-        </p>
-      </div>
-    );
-  }
+  const ouvrirModale = (tournee: Tournee, etape: Etape) => {
+    mettreAJourAvancement.reset();
+    setSelection({ tournee, etape });
+    setAvancement(String(etape.avancement ?? 0));
+    setQuantite(etape.quantiteRecolteeKg?.toString() ?? '');
+  };
 
-  const ouvrirModale = (tourneeId: string, index: number, v: number) => {
-    setModaleId(tourneeId);
-    setModaleEtapeIndex(index);
-    setAvancement(String(v ?? 0));
-    setQuantite('');
+  const fermerModale = () => {
+    if (!mettreAJourAvancement.isPending) setSelection(null);
   };
 
   const handleValider = async () => {
-    if (!modaleId || modaleEtapeIndex === null) return;
-
-    const tournee = tournees.find((t: { id: string }) => t.id === modaleId);
-    const etape = tournee?.etapes?.[modaleEtapeIndex];
-    if (!etape) return;
-
+    if (!selection) return;
+    const { tournee, etape } = selection;
     const donnees: AvancementRequest = {
       vergerId: etape.vergerId,
       avancement: Number(avancement),
-      version: tournee.version ?? 1,
+      version: tournee.version ?? undefined,
     };
     if (quantite) donnees.quantiteRecolteeKg = Number(quantite);
 
     try {
       await mettreAJourAvancement.mutateAsync({
-        id: modaleId,
+        id: tournee.id,
         data: donnees,
       });
-      setModaleId(null);
-      setModaleEtapeIndex(null);
-      setAvancement('');
-      setQuantite('');
-    } catch {
-      // Erreur gérée par le hook (rechargement des données)
+      setSelection(null);
+    } catch (erreur) {
+      if (erreur instanceof ErreurApi && erreur.statut === 409) await refetch();
     }
   };
 
@@ -98,11 +81,15 @@ export function ChefEquipeView() {
           <ChevronLeft className="w-4 h-4 mr-1" /> Accueil
         </Button>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-          Mes tournees
+          Mes tournées
         </h1>
       </div>
 
-      {tournees.length === 0 ? (
+      {isPending ? (
+        <p role="status">Chargement des tournées…</p>
+      ) : isError ? (
+        <p role="alert">Impossible de charger les tournées.</p>
+      ) : tournees.length === 0 ? (
         <div className="max-w-xl mx-auto text-center py-16">
           <p className="text-lg text-gray-600 dark:text-gray-300">
             Aucune tournée assignée.
@@ -141,7 +128,7 @@ export function ChefEquipeView() {
                       >
                         <div className="flex items-center gap-3 flex-1 min-w-0">
                           <span className="font-medium truncate" style={{ color: 'var(--color-ink)' }}>
-                            {etape.verger?.nom ?? etape.vergerId}
+                            {etape.vergerNom ?? etape.verger?.nom ?? etape.vergerId}
                           </span>
                           <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
                             Ordre {etape.ordre ?? index + 1}
@@ -151,13 +138,13 @@ export function ChefEquipeView() {
                           <span className="w-16 text-right text-sm font-mono" style={{ color: 'var(--color-ink)' }}>
                             {etape.avancement ?? 0}%
                           </span>
-                          <Button
+                          {tournee.statut !== 'ANNULEE' && <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => ouvrirModale(tournee.id, index, etape.avancement ?? 0)}
+                            onClick={() => ouvrirModale(tournee, etape)}
                           >
-                            <Edit2 className="w-4 h-4 mr-1" aria-hidden="true" /> Modifier
-                          </Button>
+                            <Edit2 className="w-4 h-4 mr-1" aria-hidden="true" /> Modifier l’avancement
+                          </Button>}
                         </div>
                       </div>
                     ))}
@@ -167,61 +154,72 @@ export function ChefEquipeView() {
             </Card>
           ))}
 
-          <Modal
-            isOpen={modaleId !== null}
-            onClose={() => {
-              setModaleId(null);
-              setModaleEtapeIndex(null);
-              setAvancement('');
-              setQuantite('');
-            }}
-            title="Mettre à jour l'avancement"
-            size="md"
-          >
-            <div className="space-y-4 p-6">
-              <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
-                Verger à mettre à jour
-              </p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Input
-                  label="Avancement (%) *"
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={avancement}
-                  onChange={(e) => setAvancement(e.target.value)}
-                  placeholder="0"
-                />
-                <Input
-                  label="Kg récoltés"
-                  type="number"
-                  min="0"
-                  value={quantite}
-                  onChange={(e) => setQuantite(e.target.value)}
-                  placeholder="ex: 2500"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-4">
-                <Button type="button" variant="ghost" onClick={() => setModaleId(null)}>
-                  Annuler
-                </Button>
-                <Button
-                  type="button"
-                  onClick={handleValider}
-                  loading={mettreAJourAvancement.isPending}
-                  disabled={
-                    !avancement ||
-                    Number(avancement) < 0 ||
-                    Number(avancement) > 100
-                  }
-                >
-                  Valider
-                </Button>
-              </div>
-            </div>
-          </Modal>
+          {data && data.totalPages > 1 && (
+            <nav className="flex items-center justify-end gap-3" aria-label="Pages des tournées">
+              <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>Précédent</Button>
+              <span>Page {page + 1} / {data.totalPages}</span>
+              <Button variant="outline" disabled={page + 1 >= data.totalPages} onClick={() => setPage(page + 1)}>Suivant</Button>
+            </nav>
+          )}
         </>
       )}
+    <Modal
+      isOpen={selection !== null}
+      onClose={fermerModale}
+      title="Mettre à jour l'avancement"
+      size="md"
+    >
+      <div className="space-y-4 p-6">
+        <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
+          {selection?.etape.vergerNom ?? selection?.etape.verger?.nom ?? selection?.etape.vergerId}
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label="Avancement (%) *"
+            type="number"
+            min="0"
+            max="100"
+            value={avancement}
+            onChange={(e) => setAvancement(e.target.value)}
+            placeholder="0"
+          />
+          <Input
+            label="Kg récoltés"
+            type="number"
+            min="0"
+            value={quantite}
+            onChange={(e) => setQuantite(e.target.value)}
+            placeholder="ex: 2500"
+          />
+        </div>
+        {mettreAJourAvancement.error && (
+          <p role="alert" style={{ color: 'var(--color-error)' }}>
+            {mettreAJourAvancement.error instanceof ErreurApi && mettreAJourAvancement.error.statut === 409
+              ? 'Impossible de valider cette version. Fermez la fenêtre et ouvrez la tournée actualisée.'
+              : mettreAJourAvancement.error.message}
+          </p>
+        )}
+        <div className="flex justify-end gap-2 pt-4">
+          <Button type="button" variant="ghost" onClick={fermerModale}>
+            Annuler
+          </Button>
+          <Button
+            type="button"
+            onClick={handleValider}
+            loading={mettreAJourAvancement.isPending}
+            disabled={
+              !avancement ||
+              Number(avancement) < 0 ||
+              Number(avancement) > 100 ||
+              Number(quantite) < 0 ||
+              (mettreAJourAvancement.error instanceof ErreurApi && mettreAJourAvancement.error.statut === 409)
+            }
+          >
+            Valider
+          </Button>
+        </div>
+      </div>
+    </Modal>
     </div>
   );
 }

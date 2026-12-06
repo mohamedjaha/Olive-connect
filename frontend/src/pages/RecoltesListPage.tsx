@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal';
 import {
   useRecoltes,
   useCreateRecolte,
+  usePlanifierRecoltes,
   useAnnulerRecolte,
   useDemarrerRecolte,
   useTerminerRecolte,
@@ -19,6 +20,7 @@ import { useListeFiltrable } from '@/features/listes/useListeFiltrable';
 import { actionsDemandeRecolte } from '@/domain/statuts';
 import { LIBELLE_STATUT_RECOLTE, LIBELLE_TYPE_RECOLTE } from '@/domain/libelles';
 import type { Recolte, RecolteCreate } from '@/types/recolte';
+import { useRoleAccess } from '@/auth/SessionContext';
 
 const STATUT_OPTIONS = [
   { value: '', label: 'Tous les statuts' },
@@ -40,6 +42,9 @@ export function RecoltesListPage() {
   const liste = useListeFiltrable({ statut: '', type: '', vergerId: '' });
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [erreurAction, setErreurAction] = useState<string | null>(null);
+  const peutDeclarer = useRoleAccess(['AGRICULTEUR']);
+  const peutPlanifier = useRoleAccess(['RESPONSABLE_COLLECTE', 'ADMIN']);
 
   const { vergers, parId } = useNomsVergers();
 
@@ -50,6 +55,7 @@ export function RecoltesListPage() {
   });
 
   const createRecolteMutation = useCreateRecolte();
+  const planifierRecolteMutation = usePlanifierRecoltes();
   const annulerRecolteMutation = useAnnulerRecolte();
   const demarrerRecolteMutation = useDemarrerRecolte();
   const terminerRecolteMutation = useTerminerRecolte();
@@ -59,38 +65,44 @@ export function RecoltesListPage() {
   const totalElements = data?.totalElements ?? 0;
 
   const handleCreate = async (data: RecolteCreate) => {
-    await createRecolteMutation.mutateAsync(data);
-    setCreateModalOpen(false);
+    try {
+      await createRecolteMutation.mutateAsync(data);
+      setCreateModalOpen(false);
+    } catch {
+      // Le message est affiché dans la modale de déclaration.
+    }
   };
 
-  const handleAnnuler = async (recolteId: string) => {
-    const motif = prompt("Motif de l'annulation (optionnel) :");
-    if (motif !== null) {
-      setActionLoading(recolteId);
-      await annulerRecolteMutation.mutateAsync({ id: recolteId, motif: motif || undefined });
+  const agir = async (id: string, action: () => Promise<unknown>) => {
+    setErreurAction(null);
+    setActionLoading(id);
+    try {
+      await action();
+    } catch (erreur) {
+      setErreurAction(erreur instanceof Error ? erreur.message : 'Impossible de mettre à jour la demande.');
+    } finally {
       setActionLoading(null);
     }
   };
 
-  const handleDemarrer = async (recolteId: string) => {
+  const handlePlanifier = (recolteId: string) =>
+    agir(recolteId, () => planifierRecolteMutation.mutateAsync({ recolteId }));
+
+  const handleAnnuler = (recolteId: string) => {
+    if (confirm('Annuler cette demande de récolte ?')) {
+      void agir(recolteId, () => annulerRecolteMutation.mutateAsync({ id: recolteId }));
+    }
+  };
+
+  const handleDemarrer = (recolteId: string) => {
     if (confirm('Démarrer cette récolte ?')) {
-      setActionLoading(recolteId);
-      await demarrerRecolteMutation.mutateAsync(recolteId);
-      setActionLoading(null);
+      void agir(recolteId, () => demarrerRecolteMutation.mutateAsync(recolteId));
     }
   };
 
-  const handleTerminer = async (recolteId: string) => {
-    const quantite = prompt('Quantité réelle récoltée (kg) :');
-    if (quantite !== null) {
-      const q = parseFloat(quantite);
-      if (!isNaN(q) && q >= 0) {
-        setActionLoading(recolteId);
-        await terminerRecolteMutation.mutateAsync({ id: recolteId, quantiteReelle: q });
-        setActionLoading(null);
-      } else {
-        alert('Quantité invalide');
-      }
+  const handleTerminer = (recolteId: string) => {
+    if (confirm('Clôturer cette demande ? La quantité récoltée est saisie dans la tournée.')) {
+      void agir(recolteId, () => terminerRecolteMutation.mutateAsync({ id: recolteId }));
     }
   };
 
@@ -103,10 +115,14 @@ export function RecoltesListPage() {
           </Button>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Gestion des récoltes</h1>
         </div>
-        <Button onClick={() => setCreateModalOpen(true)} disabled={createRecolteMutation.isPending}>
+        {peutDeclarer && <Button onClick={() => {
+          createRecolteMutation.reset();
+          setCreateModalOpen(true);
+        }} disabled={createRecolteMutation.isPending}>
           <Plus className="w-4 h-4 mr-1" /> Nouvelle déclaration
-        </Button>
+        </Button>}
       </div>
+      {erreurAction && <p role="alert" style={{ color: 'var(--color-error)' }}>{erreurAction}</p>}
 
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4">
@@ -153,8 +169,9 @@ export function RecoltesListPage() {
                   recolte={recolte}
                   nomVerger={parId(recolte.vergerId)}
                   onAnnuler={handleAnnuler}
-                  onDemarrer={handleDemarrer}
-                  onTerminer={handleTerminer}
+                  onPlanifier={peutPlanifier ? handlePlanifier : undefined}
+                  onDemarrer={peutPlanifier ? handleDemarrer : undefined}
+                  onTerminer={peutPlanifier ? handleTerminer : undefined}
                   actionLoading={actionLoading}
                 />
               ))}
@@ -194,6 +211,9 @@ export function RecoltesListPage() {
         title="Nouvelle déclaration de récolte"
         size="lg"
       >
+        {createRecolteMutation.error && (
+          <p role="alert" style={{ color: 'var(--color-error)' }}>{createRecolteMutation.error.message}</p>
+        )}
         <DemandeRecolteForm
           onSubmit={handleCreate}
           isLoading={createRecolteMutation.isPending}
@@ -207,8 +227,9 @@ interface RecolteRowProps {
   recolte: Recolte;
   nomVerger: string;
   onAnnuler: (id: string) => void;
-  onDemarrer: (id: string) => void;
-  onTerminer: (id: string) => void;
+  onPlanifier?: (id: string) => void;
+  onDemarrer?: (id: string) => void;
+  onTerminer?: (id: string) => void;
   actionLoading: string | null;
 }
 
@@ -216,6 +237,7 @@ function RecolteRow({
   recolte,
   nomVerger,
   onAnnuler,
+  onPlanifier,
   onDemarrer,
   onTerminer,
   actionLoading,
@@ -250,35 +272,40 @@ function RecolteRow({
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          {onPlanifier && recolte.statut === 'NOUVELLE' && (
+            <Button size="sm" onClick={() => onPlanifier(recolte.id)} loading={isLoading} disabled={actionLoading !== null}>
+              Planifier
+            </Button>
+          )}
           {actions.includes('ANNULER') && (
             <Button
               variant="danger"
               size="sm"
               onClick={() => onAnnuler(recolte.id)}
               loading={isLoading}
-              disabled={isLoading}
+              disabled={actionLoading !== null}
             >
               Annuler
             </Button>
           )}
-          {actions.includes('DEMARRER') && (
+          {onDemarrer && actions.includes('DEMARRER') && (
             <Button
               variant="secondary"
               size="sm"
               onClick={() => onDemarrer(recolte.id)}
               loading={isLoading}
-              disabled={isLoading}
+              disabled={actionLoading !== null}
             >
               Démarrer
             </Button>
           )}
-          {actions.includes('TERMINER') && (
+          {onTerminer && (recolte.statut === 'PLANIFIEE' || actions.includes('TERMINER')) && (
             <Button
               variant="primary"
               size="sm"
               onClick={() => onTerminer(recolte.id)}
               loading={isLoading}
-              disabled={isLoading}
+              disabled={actionLoading !== null}
             >
               Terminer
             </Button>

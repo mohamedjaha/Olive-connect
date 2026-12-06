@@ -59,7 +59,7 @@ public class TourneeController {
                             + "\"ressources\":[{\"ressourceId\":\"674a1f2e8c4b5d6e7f8a9b0e\","
                             + "\"debut\":\"2026-12-01T08:00:00Z\",\"fin\":\"2026-12-01T12:00:00Z\"}]}")))
             @Valid @RequestBody TourneeRequest request) {
-        return TourneeResponse.of(tourneeService.creer(request));
+        return tourneeService.reponses(List.of(tourneeService.creer(request))).getFirst();
     }
 
     @GetMapping
@@ -77,10 +77,8 @@ public class TourneeController {
             @RequestParam(value = "statut", required = false) String statut,
             @Parameter(description = "Filtre par chef d'equipe (ObjectId)")
             @RequestParam(value = "chefEquipeId", required = false) String chefEquipeId) {
-        return tourneeService.lister(statut(statut), chefEquipeId == null || chefEquipeId.isBlank()
-                ? null : objectId(chefEquipeId)).stream()
-                .map(TourneeResponse::of)
-                .toList();
+        return tourneeService.reponses(tourneeService.lister(statut(statut), chefEquipeId == null || chefEquipeId.isBlank()
+                ? null : objectId(chefEquipeId)));
     }
 
     @GetMapping("/{id}")
@@ -94,7 +92,7 @@ public class TourneeController {
     @ApiResponse(responseCode = "404", description = "Tournee introuvable")
     public TourneeResponse consulter(@Parameter(description = "Identifiant de la tournee (ObjectId)")
                                      @PathVariable("id") String id) {
-        return TourneeResponse.of(tourneeService.consulter(objectId(id)));
+        return tourneeService.reponses(List.of(tourneeService.consulter(objectId(id)))).getFirst();
     }
 
     @PutMapping("/{id}/avancement")
@@ -118,7 +116,7 @@ public class TourneeController {
                                     + "\"avancement\":65.5,\"quantiteRecolteeKg\":320.5}")))
             @Valid @RequestBody AvancementRequest request) {
         Tournee tournee = tourneeService.mettreAJourAvancement(objectId(id), request);
-        return TourneeResponse.of(tournee);
+        return tourneeService.reponses(List.of(tournee)).getFirst();
     }
 
     private StatutTournee statut(String valeur) {

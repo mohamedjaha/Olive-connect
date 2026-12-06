@@ -1,6 +1,5 @@
 package com.oliveconnect.notification;
 
-import com.oliveconnect.model.enums.StatutTournee;
 import org.bson.types.ObjectId;
 
 /**
@@ -8,8 +7,8 @@ import org.bson.types.ObjectId;
  * d'equipe : le proprietaire du verger suit sa recolte au fil de l'eau
  * (quantiteRecolteeKg peut etre null si le chef ne la saisit pas).
  */
-public record AvancementMajEvent(ObjectId vergerId,
+public record AvancementMajEvent(ObjectId tourneeId,
+                                 ObjectId vergerId,
                                  double avancement,
-                                 Double quantiteRecolteeKg,
-                                 StatutTournee statutTournee) {
+                                 Double quantiteRecolteeKg) {
 }

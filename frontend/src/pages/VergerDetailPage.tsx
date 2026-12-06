@@ -51,6 +51,7 @@ import {
 } from '@/domain/libelles';
 import type { Recolte, RecolteCreate } from '@/types/recolte';
 import type { Alerte, AlerteCreate } from '@/types/alerte';
+import { useRoleAccess } from '@/auth/SessionContext';
 
 const TYPE_OLIVE_OPTIONS = Object.entries(LIBELLE_TYPE_OLIVE).map(([value, label]) => ({
   value,
@@ -60,6 +61,7 @@ const TYPE_OLIVE_OPTIONS = Object.entries(LIBELLE_TYPE_OLIVE).map(([value, label
 export function VergerDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const peutGererCollecte = useRoleAccess(['RESPONSABLE_COLLECTE', 'ADMIN']);
   const [activeTab, setActiveTab] = useState<'detail' | 'recoltes' | 'alertes'>('detail');
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [createRecolteOpen, setCreateRecolteOpen] = useState(false);
@@ -112,28 +114,21 @@ export function VergerDetailPage() {
     setCreateAlerteOpen(false);
   };
 
-  const handleAnnulerRecolte = async (recolteId: string) => {
-    const motif = prompt("Motif de l'annulation (optionnel) :");
-    if (motif !== null) {
-      await annulerRecolteMutation.mutateAsync({ id: recolteId, motif: motif || undefined });
+  const handleAnnulerRecolte = (recolteId: string) => {
+    if (confirm('Annuler cette demande de récolte ?')) {
+      annulerRecolteMutation.mutate({ id: recolteId });
     }
   };
 
-  const handleDemarrerRecolte = async (recolteId: string) => {
+  const handleDemarrerRecolte = (recolteId: string) => {
     if (confirm('Démarrer cette récolte ?')) {
-      await demarrerRecolteMutation.mutateAsync(recolteId);
+      demarrerRecolteMutation.mutate(recolteId);
     }
   };
 
-  const handleTerminerRecolte = async (recolteId: string) => {
-    const quantite = prompt('Quantité réelle récoltée (kg) :');
-    if (quantite !== null) {
-      const q = parseFloat(quantite);
-      if (!isNaN(q) && q >= 0) {
-        await terminerRecolteMutation.mutateAsync({ id: recolteId, quantiteReelle: q });
-      } else {
-        alert('Quantité invalide');
-      }
+  const handleTerminerRecolte = (recolteId: string) => {
+    if (confirm('Clôturer cette demande ? La quantité récoltée est saisie dans la tournée.')) {
+      terminerRecolteMutation.mutate({ id: recolteId });
     }
   };
 
@@ -294,8 +289,9 @@ export function VergerDetailPage() {
           isLoading={recoltesLoading}
           onCreate={() => setCreateRecolteOpen(true)}
           onAnnuler={handleAnnulerRecolte}
-          onDemarrer={handleDemarrerRecolte}
-          onTerminer={handleTerminerRecolte}
+          onDemarrer={peutGererCollecte ? handleDemarrerRecolte : undefined}
+          onTerminer={peutGererCollecte ? handleTerminerRecolte : undefined}
+          erreur={(annulerRecolteMutation.error ?? demarrerRecolteMutation.error ?? terminerRecolteMutation.error)?.message}
           annulerLoading={annulerRecolteMutation.isPending}
           demarrerLoading={demarrerRecolteMutation.isPending}
           terminerLoading={terminerRecolteMutation.isPending}
@@ -605,8 +601,9 @@ interface RecoltesTabProps {
   isLoading: boolean;
   onCreate: () => void;
   onAnnuler: (id: string) => void;
-  onDemarrer: (id: string) => void;
-  onTerminer: (id: string) => void;
+  onDemarrer?: (id: string) => void;
+  onTerminer?: (id: string) => void;
+  erreur?: string;
   annulerLoading: boolean;
   demarrerLoading: boolean;
   terminerLoading: boolean;
@@ -619,6 +616,7 @@ function RecoltesTab({
   onAnnuler,
   onDemarrer,
   onTerminer,
+  erreur,
   annulerLoading,
   demarrerLoading,
   terminerLoading,
@@ -633,6 +631,7 @@ function RecoltesTab({
 
   return (
     <div className="space-y-4 py-4">
+      {erreur && <p role="alert" style={{ color: 'var(--color-error)' }}>{erreur}</p>}
       <div className="flex justify-between items-center">
         <h2 className="text-lg font-semibold">Récoltes déclarées</h2>
         <Button onClick={onCreate}>
@@ -677,8 +676,8 @@ function RecolteRow({
 }: {
   recolte: Recolte;
   onAnnuler: (id: string) => void;
-  onDemarrer: (id: string) => void;
-  onTerminer: (id: string) => void;
+  onDemarrer?: (id: string) => void;
+  onTerminer?: (id: string) => void;
   annulerLoading: boolean;
   demarrerLoading: boolean;
   terminerLoading: boolean;
@@ -722,7 +721,7 @@ function RecolteRow({
                 Annuler
               </Button>
             )}
-            {actions.includes('DEMARRER') && (
+            {onDemarrer && actions.includes('DEMARRER') && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -732,7 +731,7 @@ function RecolteRow({
                 Démarrer
               </Button>
             )}
-            {actions.includes('TERMINER') && (
+            {onTerminer && (recolte.statut === 'PLANIFIEE' || actions.includes('TERMINER')) && (
               <Button
                 variant="primary"
                 size="sm"
