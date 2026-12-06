@@ -84,7 +84,10 @@ export function TourneeForm({ onSubmit, isLoading, onAnnuler }: Props) {
   };
 
   const vergerOptions = vergers.map((v) => ({ value: v.id, label: v.nom }));
-  const chefOptions = chefs.map((c) => ({ value: c.id, label: c.nom }));
+  const chefOptions = chefs.map((c) => ({
+    value: c.id,
+    label: [c.prenom, c.nom].filter(Boolean).join(' '),
+  }));
   const ressourceOptions = ressources.map((r) => ({ value: r.id, label: r.nom }));
 
   return (

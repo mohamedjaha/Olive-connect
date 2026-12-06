@@ -68,6 +68,7 @@ export interface AvancementRequest {
 export interface ChefEquipe {
   id: string;
   nom: string;
+  prenom?: string;
   telephone?: string;
 }
 

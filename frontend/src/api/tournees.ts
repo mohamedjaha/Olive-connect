@@ -48,7 +48,7 @@ export const tourneesApi = {
     clientHttp.put<Tournee>(`/tournees/${id}/avancement`, data),
 
   /** Référentiel des chefs d'équipe. */
-  chefsEquipe: () => clientHttp.get<ChefEquipe[]>('/chefs-equipe'),
+  chefsEquipe: () => clientHttp.get<ChefEquipe[]>('/referentiel/chefs-equipe'),
 
   /** Référentiel des pressoirs. */
   pressoirs: () => clientHttp.get<Pressoir[]>('/pressoirs'),

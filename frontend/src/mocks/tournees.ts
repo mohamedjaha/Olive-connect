@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw';
+﻿import { http, HttpResponse } from 'msw';
 import type { ApiError } from '@/types/common';
 import type { ChefEquipe, Tournee } from '@/types/tournee';
 import { CLEFS, ecrire, lire } from './store';
@@ -50,10 +50,10 @@ function erreur(status: number, message: string) {
 }
 
 export const tourneesHandlers = [
-  // Référentiels utilisés par le formulaire de tournée. Sans ces handlers, MSW
-  // laisse passer la requête vers le proxy Vite (backend réel), qui répond 401
-  // et déconnecte la session de démonstration.
-  http.get('/api/chefs-equipe', () => HttpResponse.json<ChefEquipe[]>(CHEFS_EQUIPE)),
+  // RÃ©fÃ©rentiels utilisÃ©s par le formulaire de tournÃ©e. Sans ces handlers, MSW
+  // laisse passer la requÃªte vers le proxy Vite (backend rÃ©el), qui rÃ©pond 401
+  // et dÃ©connecte la session de dÃ©monstration.
+  http.get('/api/referentiel/chefs-equipe', () => HttpResponse.json<ChefEquipe[]>(CHEFS_EQUIPE)),
 
   // GET /api/tournees : liste simple (pas de Page<T>), filtres statut + chefEquipeId.
   http.get('/api/tournees', ({ request }) => {
@@ -71,18 +71,18 @@ export const tourneesHandlers = [
   // GET /api/tournees/:id
   http.get('/api/tournees/:id', ({ params }) => {
     const tournee = lire(CLEFS.tournees, TOURNEEES).find((t) => t.id === params.id);
-    if (!tournee) return erreur(404, 'Tournée introuvable');
+    if (!tournee) return erreur(404, 'TournÃ©e introuvable');
     return HttpResponse.json(tournee);
   }),
 
-  // POST /api/tournees : création (contrat TourneeRequest : `vergers`).
+  // POST /api/tournees : crÃ©ation (contrat TourneeRequest : `vergers`).
   http.post('/api/tournees', async ({ request }) => {
     const body = (await request.json()) as Partial<Tournee> & {
       vergers?: Tournee['etapes'];
     };
     const etapesDemandees = body.vergers ?? body.etapes ?? [];
     if (!body.dateDebut || !body.dateFin || !body.chefEquipeId || !etapesDemandees.length) {
-      return erreur(400, 'Date de début, date de fin, chef d\'équipe et au moins une étape sont requis');
+      return erreur(400, 'Date de dÃ©but, date de fin, chef d\'Ã©quipe et au moins une Ã©tape sont requis');
     }
 
     const chef = CHEFS_EQUIPE.find((c) => c.id === body.chefEquipeId);
@@ -93,7 +93,7 @@ export const tourneesHandlers = [
       dateFin: body.dateFin,
       statut: 'PLANIFIEE',
       chefEquipeId: body.chefEquipeId,
-      chefEquipeNom: chef?.nom ?? 'Chef d\'équipe',
+      chefEquipeNom: chef?.nom ?? 'Chef d\'Ã©quipe',
       avancementGlobal: 0,
       version: 1,
       etapes: etapesDemandees.map((e, i) => ({
@@ -111,20 +111,20 @@ export const tourneesHandlers = [
     return HttpResponse.json(nouvelle, { status: 201 });
   }),
 
-  // PUT /api/tournees/{id}/avancement : mise à jour par le chef d'équipe.
+  // PUT /api/tournees/{id}/avancement : mise Ã  jour par le chef d'Ã©quipe.
   http.put('/api/tournees/:id/avancement', async ({ params, request }) => {
     const body = (await request.json()) as { vergerId: string; avancement: number; quantiteRecolteeKg?: number; version: number };
     const toutes = lire(CLEFS.tournees, TOURNEEES);
     const index = toutes.findIndex((t) => t.id === params.id);
-    if (index === -1) return erreur(404, 'Tournée introuvable');
+    if (index === -1) return erreur(404, 'TournÃ©e introuvable');
 
     const tournee = toutes[index];
     if (tournee.version !== body.version) {
-      return erreur(409, 'Conflit de version : la tournée a été modifiée par un autre utilisateur');
+      return erreur(409, 'Conflit de version : la tournÃ©e a Ã©tÃ© modifiÃ©e par un autre utilisateur');
     }
 
     const etapeIndex = tournee.etapes.findIndex((e) => e.vergerId === body.vergerId);
-    if (etapeIndex === -1) return erreur(400, 'Verger non trouvé dans cette tournée');
+    if (etapeIndex === -1) return erreur(400, 'Verger non trouvÃ© dans cette tournÃ©e');
 
     const etapes = [...tournee.etapes];
     etapes[etapeIndex] = {

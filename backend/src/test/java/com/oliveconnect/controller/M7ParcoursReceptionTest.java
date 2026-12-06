@@ -327,4 +327,20 @@ class M7ParcoursReceptionTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
     }
+
+    @Test
+    void c7ReferentielChefsEquipePourLeFormulaireTournees() throws Exception {
+        // Le formulaire de creation de tournee a besoin de la liste des chefs
+        // actifs : le responsable de collecte la lit, un agriculteur non.
+        mvc.perform(get("/api/referentiel/chefs-equipe").with(jeton(responsableCollecte)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(chef.getId().toHexString()))
+                .andExpect(jsonPath("$[0].nom").value(chef.getNom()));
+
+        mvc.perform(get("/api/referentiel/chefs-equipe").with(jeton(chef)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/referentiel/chefs-equipe").with(jeton(agriculteur)))
+                .andExpect(status().isForbidden());
+    }
 }
