@@ -264,7 +264,8 @@ public class ReceptionService {
         if (confirmee == null) {
             throw erreur(HttpStatus.CONFLICT, "Reception modifiee simultanement");
         }
-        evenements.publishEvent(new ReceptionConfirmeeEvent(confirmee.getId(), responsable));
+        evenements.publishEvent(new ReceptionConfirmeeEvent(confirmee.getId(), responsable,
+                confirmee.getTourneeId(), pressoir.getNom()));
         return confirmee;
     }
 

@@ -81,7 +81,7 @@ public class ReceptionController {
     @PreAuthorize("hasAnyRole('RESPONSABLE_PRESSOIR', 'ADMIN')")
     @Operation(summary = "Confirmer une reception",
             description = "Remplace le poids prevu par le poids reel, enregistre la qualite et la date, "
-                    + "libere la capacite reservee et notifie le responsable (RECEPTION_CONFIRMEE). "
+                    + "libere la capacite reservee et notifie le responsable et les proprietaires des vergers de la tournee. "
                     + "Une seconde confirmation retourne 409.")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponse(responseCode = "200", description = "Reception confirmee")

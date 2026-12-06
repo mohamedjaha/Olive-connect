@@ -27,6 +27,7 @@ export function MainLayout() {
 
   const userRole = normaliserRole(user?.roles[0]);
   const userName = user?.nom ?? 'Utilisateur';
+  const navigationSurDeuxLignes = userRole === 'ADMIN';
 
   // Aucune section privée avant l'attribution d'un rôle par un administrateur.
   const filteredNav = navigation.filter(
@@ -43,9 +44,9 @@ export function MainLayout() {
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-solid" style={{ borderColor: 'var(--color-rule)', background: 'var(--color-paper-2)' }}>
         <div className="container">
-          <div className="flex items-center justify-between h-16">
+          <div className={`grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 ${navigationSurDeuxLignes ? '' : 'lg:grid-cols-[auto_minmax(0,1fr)_auto]'}`}>
             {/* Logo / Brand */}
-            <Link to="/" className="flex items-center gap-2" aria-label="OliveConnect - Accueil">
+            <Link to="/" className="col-start-1 row-start-1 flex min-h-16 items-center gap-2" aria-label="OliveConnect - Accueil">
               <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'var(--color-accent)' }}>
                 <TreePine className="w-5 h-5" style={{ color: 'var(--color-accent-ink)' }} />
               </div>
@@ -53,13 +54,16 @@ export function MainLayout() {
             </Link>
 
             {/* Desktop Navigation */}
-            <nav className="hidden md:flex items-center gap-1" aria-label="Navigation principale">
+            <nav
+              className={`col-span-2 row-start-2 hidden min-w-0 flex-wrap items-center gap-1 pb-2 lg:flex ${navigationSurDeuxLignes ? '' : 'lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:py-2'}`}
+              aria-label="Navigation principale"
+            >
               {filteredNav.map(item => (
                 <NavLink
                   key={item.name}
                   to={item.href}
                   className={({ isActive }) =>
-                    `px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    `px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
                       isActive
                         ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)]'
                         : 'text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -75,29 +79,32 @@ export function MainLayout() {
             </nav>
 
             {/* Right side: notifications, user menu, mobile menu button */}
-            <div className="flex items-center gap-3">
-              <NotificationDropdown />
+            <div className={`col-start-2 row-start-1 flex min-h-16 min-w-0 items-center justify-self-end gap-2 sm:gap-3 ${navigationSurDeuxLignes ? '' : 'lg:col-start-3'}`}>
+              <NotificationDropdown role={userRole} />
               {/* User menu */}
-              <div className="relative">
+              <div className="relative min-w-0">
                 <button
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="btn btn--ghost flex items-center gap-2"
+                  className="btn btn--ghost flex max-w-full items-center gap-2"
+                  style={{ paddingInline: '0.5rem' }}
+                  aria-label={`Menu de ${userName}`}
+                  title={userName}
                   aria-expanded={userMenuOpen}
                   aria-haspopup="true"
                 >
-                  <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: 'var(--color-green-soft)', color: 'var(--color-green)' }}>
+                  <div className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center" style={{ background: 'var(--color-green-soft)', color: 'var(--color-green)' }} aria-hidden="true">
                     <User className="w-5 h-5" />
                   </div>
-                  <span className="hidden md:block text-sm font-medium" style={{ color: 'var(--color-ink)' }}>{userName}</span>
-                  <ChevronDown className="w-4 h-4 hidden md:block" style={{ color: 'var(--color-muted)' }} />
+                  <span className="min-w-0 max-w-[min(32vw,14rem)] truncate text-sm font-medium" style={{ color: 'var(--color-ink)' }}>{userName}</span>
+                  <ChevronDown className="w-4 h-4 hidden sm:block shrink-0" style={{ color: 'var(--color-muted)' }} aria-hidden="true" />
                 </button>
 
                 {userMenuOpen && (
                   <>
                     <div className="fixed inset-0 z-10" onClick={() => setUserMenuOpen(false)} />
-                    <div className="absolute right-0 mt-2 w-48 entry z-20">
+                    <div className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] entry z-20">
                       <div className="px-4 py-2 border-b border-solid">
-                        <p className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>{userName}</p>
+                        <p className="text-sm font-medium break-words" style={{ color: 'var(--color-ink)' }}>{userName}</p>
                         <p className="text-xs" style={{ color: 'var(--color-muted)' }}>{libelleRole(userRole)}</p>
                       </div>
                       <Link
@@ -132,7 +139,8 @@ export function MainLayout() {
 
               {/* Mobile menu button */}
               <button
-                className="btn btn--ghost p-2 md:hidden"
+                className="btn btn--ghost shrink-0 lg:hidden"
+                style={{ paddingInline: '0.5rem' }}
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 aria-expanded={mobileMenuOpen}
                 aria-controls="mobile-menu"
@@ -145,7 +153,7 @@ export function MainLayout() {
 
           {/* Mobile Navigation */}
           {mobileMenuOpen && (
-            <div id="mobile-menu" className="md:hidden py-4 border-t border-solid animate-slide-down" style={{ borderColor: 'var(--color-rule)' }}>
+            <div id="mobile-menu" className="lg:hidden py-4 border-t border-solid animate-slide-down" style={{ borderColor: 'var(--color-rule)' }}>
               <nav className="flex flex-col gap-1" aria-label="Navigation mobile">
                 {filteredNav.map(item => (
                   <NavLink

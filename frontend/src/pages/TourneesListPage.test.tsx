@@ -36,6 +36,7 @@ vi.mock('@/features/notifications/hooks', () => ({
     data: [
       { id: '1', type: 'AVANCEMENT_RECOLTE', dateCreation: '2026-12-10T09:00:00Z', message: 'Verger Sud : 20 %' },
       { id: '2', type: 'ALERTE_CREEE', dateCreation: '2026-12-10T09:00:00Z', message: 'Alerte terrain' },
+      { id: '3', type: 'RECEPTION_CONFIRMEE', dateCreation: '2026-12-10T10:00:00Z', message: 'Réception confirmée au Pressoir de Sfax' },
     ],
   }),
 }));
@@ -115,6 +116,7 @@ describe('Section Tournées', () => {
     expect(screen.getByRole('heading', { name: 'Mes tournées de récolte' })).toBeInTheDocument();
     expect(screen.getByText('Verger Sud · 20 % · 50 kg')).toBeInTheDocument();
     expect(screen.getByText('Verger Sud : 20 %')).toBeInTheDocument();
+    expect(screen.getByText('Réception confirmée au Pressoir de Sfax')).toBeInTheDocument();
     expect(screen.queryByText('Alerte terrain')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Modifier l’avancement' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nouvelle tournée' })).not.toBeInTheDocument();

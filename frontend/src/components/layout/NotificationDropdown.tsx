@@ -4,6 +4,7 @@ import { Bell, Check, Leaf, MapPin, Truck, Factory, ClipboardList, CalendarPlus,
 import { useNotifications, useMarquerNotificationLue } from '@/features/notifications/hooks';
 import { libelleNotification, routeNotification } from '@/domain/notifications';
 import type { TypeNotification } from '@/types/notification';
+import type { Role } from '@/auth/roles';
 
 const ICONE_TYPE: Record<TypeNotification, typeof Bell> = {
   COLLECTE_PLANIFIEE: Leaf,
@@ -28,7 +29,7 @@ function formaterDate(valeur: string): string {
  * - liste déroulante des non lues, rafraîchie toutes les 30 s ;
  * - un clic marque la notification comme lue et ouvre l'écran concerné.
  */
-export function NotificationDropdown() {
+export function NotificationDropdown({ role }: { role?: Role }) {
   const [ouvert, setOuvert] = useState(false);
   const zone = useRef<HTMLDivElement>(null);
   const bouton = useRef<HTMLButtonElement>(null);
@@ -69,7 +70,8 @@ export function NotificationDropdown() {
       <button
         ref={bouton}
         type="button"
-        className="btn btn--ghost p-2 relative"
+        className="btn btn--ghost relative"
+        style={{ paddingInline: '0.5rem' }}
         aria-label={
           compteur > 0 ? `Notifications, ${compteur} non lue${compteur > 1 ? 's' : ''}` : 'Notifications'
         }
@@ -128,7 +130,7 @@ export function NotificationDropdown() {
                   return (
                     <li key={notification.id}>
                       <Link
-                        to={routeNotification(notification.type, notification.objetId)}
+                        to={routeNotification(notification.type, notification.objetId, role)}
                         onClick={() => traiter(notification.id)}
                         className="flex items-start gap-3 p-4 transition-colors hover:bg-[var(--color-paper-3)]"
                         style={{ background: 'var(--color-accent-soft)' }}

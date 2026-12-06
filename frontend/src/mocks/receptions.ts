@@ -7,6 +7,7 @@ import { PRESSOIRS_MOCK } from './pressoirs';
 import { NOTIFICATIONS } from './notifications';
 import { TOURNEEES } from './tournees';
 import { UTILISATEURS_MOCK } from './utilisateurs';
+import { VERGERS } from './fixtures';
 
 /**
  * Mocks des réceptions (M7).
@@ -328,6 +329,27 @@ export const receptionsHandlers = [
     // disponible ne compte que les réceptions encore EN_ATTENTE (comme le
     // backend, `capaciteDisponibleKg = totale - somme(poidsPrevu EN_ATTENTE)`).
     ajusterCapacite(actuelle.pressoirId, actuelle.poidsPrevuKg ?? 0);
+    const tournee = lire(CLEFS.tournees, TOURNEEES).find((t) => t.id === confirmee.tourneeId);
+    const idsVergers = new Set(tournee?.etapes.map((etape) => etape.vergerId));
+    const parAgriculteur = new Map<string, string[]>();
+    for (const verger of lire(CLEFS.vergers, VERGERS)) {
+      if (idsVergers.has(verger.id)) {
+        const noms = parAgriculteur.get(verger.agriculteurId) ?? [];
+        parAgriculteur.set(verger.agriculteurId, [...noms, verger.nom]);
+      }
+    }
+    const messages = new Map([[confirmee.responsableId ?? RESPONSABLE_DEMO, 'Une réception a été confirmée.']]);
+    for (const [id, noms] of parAgriculteur) {
+      messages.set(id, `Le pressoir a confirmé la réception des olives de : ${noms.join(', ')}.`);
+    }
+    const historique = lire(CLEFS.notifications, NOTIFICATIONS);
+    for (const [destinataireId, message] of messages) {
+      historique.push({
+        id: crypto.randomUUID(), type: 'RECEPTION_CONFIRMEE', objetId: confirmee.id,
+        destinataireId, message, lu: false, dateCreation: new Date().toISOString(),
+      });
+    }
+    ecrire(CLEFS.notifications, historique);
     return HttpResponse.json(confirmee);
   }),
 ];

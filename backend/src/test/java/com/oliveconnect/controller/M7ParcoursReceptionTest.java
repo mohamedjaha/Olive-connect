@@ -215,6 +215,49 @@ class M7ParcoursReceptionTest {
     }
 
     @Test
+    void receptionConfirmeeNotifieUneFoisChaqueAgriculteurConcerne() throws Exception {
+        Utilisateur voisin = utilisateur(Role.AGRICULTEUR);
+        Utilisateur tiers = utilisateur(Role.AGRICULTEUR);
+        Verger deuxiemeVerger = vergers.insert(Verger.builder().nom("Verger du Sud").superficieHa(4.0)
+                .variete("Chemlali").statut(StatutVerger.DISPONIBLE)
+                .localisation(new GeoJsonPoint(10.77, 34.76)).proprietaireId(agriculteur.getId()).build());
+        Verger vergerVoisin = vergers.insert(Verger.builder().nom("Verger du voisin").superficieHa(4.0)
+                .variete("Chemlali").statut(StatutVerger.DISPONIBLE)
+                .localisation(new GeoJsonPoint(10.78, 34.76)).proprietaireId(voisin.getId()).build());
+        String tourneeId = tournee(verger, deuxiemeVerger, vergerVoisin);
+        String pressoirId = pressoir(admin, corpsPressoir(5000, responsablePressoir));
+        String receptionId = idDepuis(mvc.perform(post("/api/receptions").with(jeton(responsablePressoir))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"pressoirId":"%s","tourneeId":"%s","poidsPrevuKg":1000}
+                                """.formatted(pressoirId, tourneeId)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        String corps = "{\"poidsKg\":980,\"qualite\":\"BONNE\"}";
+        String action = "/api/receptions/" + receptionId + "/confirmer";
+        mvc.perform(put(action).with(jeton(responsablePressoir)).contentType(MediaType.APPLICATION_JSON).content(corps))
+                .andExpect(status().isOk());
+        mvc.perform(put(action).with(jeton(responsablePressoir)).contentType(MediaType.APPLICATION_JSON).content(corps))
+                .andExpect(status().isConflict());
+
+        var principal = notifications.findByDestinataireIdAndLuFalse(agriculteur.getId()).stream()
+                .filter(n -> n.getType() == TypeNotification.RECEPTION_CONFIRMEE).toList();
+        assertEquals(1, principal.size());
+        assertEquals(receptionId, principal.getFirst().getObjetId().toHexString());
+        assertTrue(principal.getFirst().getMessage().contains("Pressoir M7"));
+        assertTrue(principal.getFirst().getMessage().contains("Verger M7"));
+        assertTrue(principal.getFirst().getMessage().contains("Verger du Sud"));
+        assertTrue(!principal.getFirst().getMessage().contains("Verger du voisin"));
+
+        var autre = notifications.findByDestinataireIdAndLuFalse(voisin.getId()).stream()
+                .filter(n -> n.getType() == TypeNotification.RECEPTION_CONFIRMEE).toList();
+        assertEquals(1, autre.size());
+        assertTrue(autre.getFirst().getMessage().contains("Verger du voisin"));
+        assertTrue(notifications.findByDestinataireIdAndLuFalse(tiers.getId()).isEmpty());
+        assertEquals(1, notifications.findByDestinataireIdAndLuFalse(responsablePressoir.getId()).stream()
+                .filter(n -> n.getType() == TypeNotification.RECEPTION_CONFIRMEE).count());
+    }
+
+    @Test
     void c8SuiviRecolteNotifieLeProprietaireEtListePourLagriculteur() throws Exception {
         // 1. Creation de tournee sur SON verger -> notification TOURNEE_CREEE.
         String tourneeId = tournee();

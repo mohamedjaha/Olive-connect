@@ -31,6 +31,7 @@ describe('routeNotification', () => {
     expect(routeNotification('ALERTE_CREEE')).toBe('/alertes');
     expect(routeNotification('TOURNEE_AFFECTEE')).toBe('/tournees');
     expect(routeNotification('RECEPTION_CONFIRMEE')).toBe('/pressoirs');
+    expect(routeNotification('RECEPTION_CONFIRMEE', 'abc', 'AGRICULTEUR')).toBe('/tournees');
     expect(routeNotification('RECEPTION_A_TRAITER')).toBe('/receptions');
     expect(routeNotification('RECEPTION_A_TRAITER', 'abc')).toBe('/receptions?reception=abc');
   });

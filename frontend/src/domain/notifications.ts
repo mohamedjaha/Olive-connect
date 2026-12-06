@@ -1,4 +1,5 @@
 import type { TypeNotification } from '@/types/notification';
+import type { Role } from '@/auth/roles';
 
 /** Libellé court affiché en tête d'une entrée de notification. */
 export const LIBELLE_TYPE_NOTIFICATION: Record<TypeNotification, string> = {
@@ -32,7 +33,8 @@ export const ROUTE_TYPE_NOTIFICATION: Record<TypeNotification, string> = {
   RECEPTION_A_TRAITER: '/receptions',
 };
 
-export function routeNotification(type: TypeNotification, objetId?: string): string {
+export function routeNotification(type: TypeNotification, objetId?: string, role?: Role): string {
+  if (type === 'RECEPTION_CONFIRMEE' && role === 'AGRICULTEUR') return '/tournees';
   if (type === 'RECEPTION_A_TRAITER' && objetId) {
     return `/receptions?reception=${encodeURIComponent(objetId)}`;
   }

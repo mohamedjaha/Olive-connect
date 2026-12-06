@@ -159,7 +159,7 @@ class NotificationEventsTest {
         evenements.publishEvent(new TourneeAffecteeEvent(tourneeId, responsable1.getId()));
 
         ObjectId receptionId = new ObjectId();
-        evenements.publishEvent(new ReceptionConfirmeeEvent(receptionId, agriculteur.getId()));
+        evenements.publishEvent(new ReceptionConfirmeeEvent(receptionId, agriculteur.getId(), null, "Pressoir de test"));
 
         List<Notification> chef = notifications.findByDestinataireId(responsable1.getId());
         assertEquals(1, chef.size());

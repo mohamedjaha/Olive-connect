@@ -41,7 +41,7 @@ function TourneesConsultation() {
   const estAgriculteur = useRoleAccess(['AGRICULTEUR']);
   const historique = useHistoriqueNotifications(estAgriculteur);
   const actualites = (historique.data ?? []).filter((n) =>
-    n.type === 'AVANCEMENT_RECOLTE' || n.type === 'TOURNEE_CREEE').slice(0, 5);
+    n.type === 'AVANCEMENT_RECOLTE' || n.type === 'TOURNEE_CREEE' || n.type === 'RECEPTION_CONFIRMEE').slice(0, 5);
 
   const { data, isPending, isError } = useTournees({
     page: liste.page,

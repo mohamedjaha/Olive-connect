@@ -43,7 +43,7 @@ function parDateDecroissante(a: Notification, b: Notification): number {
 }
 
 function visible(notification: Notification, request: Request): boolean {
-  if (notification.type !== 'RECEPTION_A_TRAITER') return true;
+  if (notification.type !== 'RECEPTION_A_TRAITER' && notification.type !== 'RECEPTION_CONFIRMEE') return true;
   const email = request.headers.get('x-mock-user-email');
   return lire(CLEFS.utilisateurs, UTILISATEURS_MOCK)
     .some((u) => u.email === email && u.id === notification.destinataireId);

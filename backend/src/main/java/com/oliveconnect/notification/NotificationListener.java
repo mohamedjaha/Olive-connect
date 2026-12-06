@@ -1,5 +1,6 @@
 package com.oliveconnect.notification;
 
+import com.oliveconnect.model.EtapeCollecte;
 import com.oliveconnect.model.Notification;
 import com.oliveconnect.model.Utilisateur;
 import com.oliveconnect.model.Verger;
@@ -7,6 +8,7 @@ import com.oliveconnect.model.enums.Role;
 import com.oliveconnect.model.enums.TypeDemande;
 import com.oliveconnect.model.enums.TypeNotification;
 import com.oliveconnect.repository.NotificationRepository;
+import com.oliveconnect.repository.TourneeRepository;
 import com.oliveconnect.repository.UtilisateurRepository;
 import com.oliveconnect.repository.VergerRepository;
 import org.bson.types.ObjectId;
@@ -14,7 +16,10 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Ecouteur des evenements metier (M5 Jahha #3).
@@ -31,7 +36,7 @@ import java.util.List;
  * - COLLECTE_PLANIFIEE : l'agriculteur proprietaire de la demande (F1.4) ;
  * - ALERTE_CREEE : tous les responsables de collecte actifs (F2.2) ;
  * - TOURNEE_AFFECTEE : le chef d'equipe (emission M6) ;
- * - RECEPTION_CONFIRMEE : le destinataire porte par l'evenement (emission M7).
+ * - RECEPTION_CONFIRMEE : le responsable et les proprietaires des vergers de la tournee.
  */
 @Component
 public class NotificationListener {
@@ -39,13 +44,16 @@ public class NotificationListener {
     private final NotificationRepository notificationRepository;
     private final UtilisateurRepository utilisateurRepository;
     private final VergerRepository vergerRepository;
+    private final TourneeRepository tourneeRepository;
 
     public NotificationListener(NotificationRepository notificationRepository,
                                 UtilisateurRepository utilisateurRepository,
-                                VergerRepository vergerRepository) {
+                                VergerRepository vergerRepository,
+                                TourneeRepository tourneeRepository) {
         this.notificationRepository = notificationRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.vergerRepository = vergerRepository;
+        this.tourneeRepository = tourneeRepository;
     }
 
     /**
@@ -102,16 +110,7 @@ public class NotificationListener {
      */
     @EventListener
     public void surTourneeCreee(TourneeCreeeEvent evenement) {
-        var parProprietaire = new java.util.LinkedHashMap<ObjectId, StringBuilder>();
-        for (ObjectId vergerId : evenement.vergersIds()) {
-            vergerRepository.findById(vergerId).ifPresent(verger -> {
-                parProprietaire
-                        .computeIfAbsent(verger.getProprietaireId(),
-                                k -> new StringBuilder())
-                        .append(parProprietaire.get(verger.getProprietaireId()).length() == 0
-                                ? verger.getNom() : ", " + verger.getNom());
-            });
-        }
+        var parProprietaire = nomsParProprietaire(evenement.vergersIds());
         var periode = " du " + evenement.dateDebut() + " au " + evenement.dateFin();
         for (var entree : parProprietaire.entrySet()) {
             enregistrer(entree.getKey(), TypeNotification.TOURNEE_CREEE,
@@ -143,8 +142,30 @@ public class NotificationListener {
 
     @EventListener
     public void surReceptionConfirmee(ReceptionConfirmeeEvent evenement) {
-        enregistrer(evenement.destinataireId(), TypeNotification.RECEPTION_CONFIRMEE,
-                evenement.receptionId(), "Une reception a ete confirmee.");
+        var destinataires = new LinkedHashMap<ObjectId, String>();
+        destinataires.put(evenement.destinataireId(), "Une réception a été confirmée.");
+        if (evenement.tourneeId() != null) {
+            tourneeRepository.findById(evenement.tourneeId()).ifPresent(tournee -> {
+                if (tournee.getEtapes() == null) return;
+                List<ObjectId> vergers = tournee.getEtapes().stream().map(EtapeCollecte::getVergerId)
+                        .filter(Objects::nonNull).toList();
+                nomsParProprietaire(vergers).forEach((proprietaire, noms) ->
+                        destinataires.put(proprietaire, "Le pressoir " + evenement.pressoirNom()
+                                + " a confirmé la réception des olives de : " + noms + "."));
+            });
+        }
+        destinataires.forEach((id, message) ->
+                enregistrer(id, TypeNotification.RECEPTION_CONFIRMEE, evenement.receptionId(), message));
+    }
+
+    private Map<ObjectId, String> nomsParProprietaire(List<ObjectId> idsVergers) {
+        var resultat = new LinkedHashMap<ObjectId, String>();
+        for (Verger verger : vergerRepository.findAllById(idsVergers)) {
+            if (verger.getProprietaireId() != null) {
+                resultat.merge(verger.getProprietaireId(), verger.getNom(), (noms, nom) -> noms + ", " + nom);
+            }
+        }
+        return resultat;
     }
 
     private void enregistrer(ObjectId destinataireId, TypeNotification type,
