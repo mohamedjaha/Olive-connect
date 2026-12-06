@@ -50,7 +50,7 @@ function erreur(status: number, message: string, chemin: string) {
 
 export const vergersHandlers = [
   // Routes spécifiques déclarées avant /:id, sinon « referentiel » est lu comme un identifiant.
-  http.get('/api/vergers/referentiel', () => {
+  http.get('/api/referentiel/vergers', () => {
     const referentiel: VergerReferentiel[] = lire(CLEFS.vergers, VERGERS).map(({ id, nom }) => ({
       id,
       nom,

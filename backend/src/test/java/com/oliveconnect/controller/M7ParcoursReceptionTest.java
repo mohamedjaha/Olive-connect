@@ -378,4 +378,21 @@ class M7ParcoursReceptionTest {
         mvc.perform(get("/api/referentiel/chefs-equipe").with(jeton(agriculteur)))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void c9ReferentielVergersPourLeFormulaireTournees() throws Exception {
+        // Le responsable collecte doit voir TOUS les vergers (meme ceux
+        // d'agriculteurs qu'il ne possede pas) pour creer une tournee.
+        mvc.perform(get("/api/referentiel/vergers").with(jeton(responsableCollecte)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(verger.getId().toHexString()))
+                .andExpect(jsonPath("$[0].nom").value(verger.getNom()));
+
+        mvc.perform(get("/api/referentiel/vergers").with(jeton(agriculteur)))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/referentiel/vergers").with(jeton(responsablePressoir)))
+                .andExpect(status().isForbidden());
+    }
 }

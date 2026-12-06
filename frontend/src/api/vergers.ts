@@ -85,7 +85,7 @@ export const vergersApi = {
   /** Référentiel léger : de quoi résoudre un identifiant en nom. */
   referentiel: () =>
     clientHttp
-      .get<VergerResponseBrut[]>('/vergers')
+      .get<VergerResponseBrut[]>('/referentiel/vergers')
       .then((bruts): VergerReferentiel[] => bruts.map(({ id, nom }) => ({ id, nom }))),
 
   get: (id: string) =>
