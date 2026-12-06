@@ -128,7 +128,7 @@ export class MockAdapter implements SessionAdapter {
       roles: ['RESPONSABLE_LOGISTIQUE'],
     },
     {
-      id: 'pres1',
+      id: '64b7f0c2a1d3e4f5a6b7c8e1',
       nom: 'Karim Jlassi',
       email: 'pressoir@test.tn',
       roles: ['RESPONSABLE_PRESSOIR'],

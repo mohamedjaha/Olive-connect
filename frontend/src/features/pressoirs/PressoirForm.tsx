@@ -1,8 +1,10 @@
-import { useFieldArray, useForm } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Trash2, Info } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
+import { useUtilisateurs } from '@/features/admin/hooks';
 import {
   pressoirSchema,
   valeursVersRequete,
@@ -20,6 +22,7 @@ interface Props {
 }
 
 export function PressoirForm({ pressoir, onSubmit, isLoading, onAnnuler }: Props) {
+  const { data: comptes, isPending, isError, refetch } = useUtilisateurs();
   const form = useForm<Valeurs>({
     resolver: zodResolver(pressoirSchema),
     defaultValues: {
@@ -41,8 +44,30 @@ export function PressoirForm({ pressoir, onSubmit, isLoading, onAnnuler }: Props
     control: form.control,
     name: 'responsablesIds',
   });
+  const selections = useWatch({ control: form.control, name: 'responsablesIds' });
 
-  const soumettre = (valeurs: Valeurs) => onSubmit(valeursVersRequete(valeurs));
+  const nomComplet = ({ prenom, nom }: { prenom: string; nom: string }) =>
+    [prenom, nom].filter(Boolean).join(' ') || 'Compte sans nom';
+  const responsables = (comptes ?? []).filter((compte) => compte.role === 'RESPONSABLE_PRESSOIR' && compte.actif === true);
+  const options = responsables.map((compte) => {
+    const nom = nomComplet(compte);
+    const homonyme = responsables.some((autre) => autre.id !== compte.id && nomComplet(autre) === nom);
+    return { value: compte.id, label: homonyme ? `${nom} (${compte.email})` : nom };
+  }).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+  const idsSelectionnes = new Set(selections.map(({ id }) => id));
+  const idsEligibles = new Set(options.map(({ value }) => value));
+  const peutAjouter = !idsSelectionnes.has('') && options.some(({ value }) => !idsSelectionnes.has(value));
+  const contientResponsableIndisponible = comptes !== undefined
+    && selections.some(({ id }) => id !== '' && !idsEligibles.has(id));
+
+  const soumettre = async (valeurs: Valeurs) => {
+    if (contientResponsableIndisponible) return;
+    try {
+      await onSubmit(valeursVersRequete(valeurs));
+    } catch {
+      // La page des pressoirs affiche le message de la mutation dans la modale.
+    }
+  };
 
   return (
     <form onSubmit={form.handleSubmit(soumettre)} className="space-y-5">
@@ -103,6 +128,19 @@ export function PressoirForm({ pressoir, onSubmit, isLoading, onAnnuler }: Props
           Responsables du pressoir
         </legend>
 
+        {isPending && <p role="status" className="text-sm">Chargement des responsables…</p>}
+        {isError && (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="alert" className="text-sm">Impossible de charger la liste des responsables.</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => void refetch()}>
+              Réessayer
+            </Button>
+          </div>
+        )}
+        {comptes && options.length === 0 && (
+          <p className="text-sm">Aucun compte actif avec le rôle Responsable du pressoir.</p>
+        )}
+
         {fields.length === 0 && (
           <p className="flex items-start gap-2 text-sm" style={{ color: 'var(--color-muted)' }}>
             <Info className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true" />
@@ -119,11 +157,34 @@ export function PressoirForm({ pressoir, onSubmit, isLoading, onAnnuler }: Props
             className="flex items-end gap-2 border-b border-solid pb-2"
             style={{ borderColor: 'var(--color-rule)' }}
           >
-            <Input
-              label={`Responsable ${index + 1} (identifiant)`}
-              error={form.formState.errors.responsablesIds?.[index]?.id?.message}
-              className="flex-1"
-              {...form.register(`responsablesIds.${index}.id`)}
+            <Controller
+              control={form.control}
+              name={`responsablesIds.${index}.id`}
+              render={({ field: choix, fieldState }) => {
+                const disponibles = options.filter(({ value }) =>
+                  value === choix.value || !idsSelectionnes.has(value));
+                const ancien = comptes?.find(({ id }) => id === choix.value);
+                const indisponible = choix.value && !idsEligibles.has(choix.value);
+                if (indisponible) {
+                  disponibles.unshift({
+                    value: choix.value,
+                    label: ancien ? `${nomComplet(ancien)} (indisponible)`
+                      : comptes ? 'Compte indisponible' : 'Responsable déjà associé',
+                  });
+                }
+                return (
+                  <Select
+                    {...choix}
+                    label={`Responsable ${index + 1}`}
+                    placeholder="Sélectionner un responsable"
+                    options={disponibles}
+                    error={fieldState.error?.message ?? (
+                      comptes && indisponible ? 'Remplacez ou retirez ce responsable indisponible.' : undefined
+                    )}
+                    className="flex-1"
+                  />
+                );
+              }}
             />
             <Button
               type="button"
@@ -149,24 +210,20 @@ export function PressoirForm({ pressoir, onSubmit, isLoading, onAnnuler }: Props
             variant="outline"
             size="sm"
             onClick={() => append({ id: '' })}
+            disabled={!peutAjouter}
             className="whitespace-nowrap"
           >
             <Plus className="w-3 h-3 mr-1" aria-hidden="true" /> Ajouter un responsable
           </Button>
         </div>
 
-        <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
-          L'identifiant est le code du compte (24 caractères hexadécimaux), seul
-          format accepté par l'API. La liste des comptes n'est pas encore exposée
-          par le backend.
-        </p>
       </fieldset>
 
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
         <Button type="button" variant="ghost" onClick={onAnnuler ?? (() => form.reset())}>
           Annuler
         </Button>
-        <Button type="submit" loading={isLoading}>
+        <Button type="submit" loading={isLoading} disabled={contientResponsableIndisponible}>
           {pressoir ? 'Enregistrer' : 'Créer le pressoir'}
         </Button>
       </div>

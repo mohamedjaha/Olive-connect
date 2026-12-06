@@ -60,9 +60,7 @@ describe('pressoirSchema', () => {
       ...VALIDE,
       responsablesIds: [{ id: 'pres1' }],
     });
-    expect(messages(resultat)).toContain(
-      'Identifiant de 24 caractères hexadécimaux attendu',
-    );
+    expect(messages(resultat)).toContain('Compte de responsable invalide');
   });
 
   it('refuse un responsable en double', () => {

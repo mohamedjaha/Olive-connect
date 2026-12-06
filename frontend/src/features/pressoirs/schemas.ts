@@ -7,9 +7,8 @@ import { z } from 'zod';
  * `type="number"` vide vaut `0` pour le navigateur, ce qui laisserait passer
  * une capacité « 0 » involontaire. Ici, vide = erreur explicite.
  *
- * Les responsables sont des identifiants Mongo (ObjectId, 24 caractères
- * hexadécimaux) : l'API n'expose pas encore de liste d'utilisateurs, la saisie
- * reste donc manuelle et validée côté front comme côté serveur.
+ * La liste de responsables affiche les noms et transmet les identifiants
+ * Mongo attendus par l'API.
  */
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 
@@ -54,8 +53,8 @@ export const pressoirSchema = z.object({
         id: z
           .string()
           .trim()
-          .min(1, 'Identifiant obligatoire')
-          .regex(OBJECT_ID, 'Identifiant de 24 caractères hexadécimaux attendu'),
+          .min(1, 'Sélectionnez un responsable')
+          .regex(OBJECT_ID, 'Compte de responsable invalide'),
       }),
     )
     .refine(

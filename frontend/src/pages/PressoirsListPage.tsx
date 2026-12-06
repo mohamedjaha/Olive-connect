@@ -404,7 +404,7 @@ export function PressoirsListPage() {
           </p>
         )}
 
-        {formulaire?.mode === 'creation' && (
+        {peutGerer && formulaire?.mode === 'creation' && (
           <PressoirForm
             onSubmit={creer}
             isLoading={createMutation.isPending}
@@ -412,7 +412,7 @@ export function PressoirsListPage() {
           />
         )}
 
-        {formulaire?.mode === 'edition' && (
+        {peutGerer && formulaire?.mode === 'edition' && (
           <PressoirForm
             pressoir={formulaire.pressoir}
             onSubmit={modifier}
