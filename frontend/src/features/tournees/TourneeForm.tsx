@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input';
 import { tourneeSchema, type TourneeForm as Valeurs } from './schemas';
 import { useReferentielVergers } from '@/features/vergers/hooks';
 import { useChefsEquipe, useRessourcesDisponibles } from './hooks';
+import { versIsoUtc } from './dates';
 import type { TourneeCreate } from '@/types/tournee';
 
 interface Props {
@@ -61,9 +62,11 @@ export function TourneeForm({ onSubmit, isLoading, onAnnuler }: Props) {
   };
 
   const soumettre = (valeurs: Valeurs) => {
+    // Le backend exige du ISO-8601 UTC (Instant.parse) : les valeurs
+    // datetime-local (heure locale, sans fuseau) sont converties ici.
     const donnees: TourneeCreate = {
-      dateDebut: valeurs.dateDebut,
-      dateFin: valeurs.dateFin,
+      dateDebut: versIsoUtc(valeurs.dateDebut),
+      dateFin: versIsoUtc(valeurs.dateFin),
       chefEquipeId: valeurs.chefEquipeId,
       vergers: valeurs.vergers.map((v) => ({
         vergerId: v.vergerId,
@@ -74,8 +77,8 @@ export function TourneeForm({ onSubmit, isLoading, onAnnuler }: Props) {
         ? {
             ressources: valeurs.ressources.map((r) => ({
               ressourceId: r.ressourceId,
-              debut: r.debut,
-              fin: r.fin,
+              debut: versIsoUtc(r.debut),
+              fin: versIsoUtc(r.fin),
             })),
           }
         : {}),

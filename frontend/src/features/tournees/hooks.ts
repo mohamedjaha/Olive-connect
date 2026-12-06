@@ -70,10 +70,19 @@ export function usePressoirs() {
   });
 }
 
+/**
+ * Ressources proposables dans le formulaire des tournées : uniquement les
+ * OPERATIONNELLES (etat=OPERATIONNELLE côté API) et marquées disponibles.
+ * Le backend vérifie en plus le créneau au moment de la réservation
+ * (409 si chevauchement) — l'affichage ne propose que du disponible.
+ */
 export function useRessourcesDisponibles() {
   return useQuery({
     queryKey: ['tournees', 'ressources'],
-    queryFn: () => tourneesApi.ressources.list(),
+    queryFn: () =>
+      tourneesApi
+        .ressources.list({ etat: 'OPERATIONNELLE' })
+        .then((ressources) => ressources.filter((r) => r.disponible)),
     staleTime: 5 * 60_000,
   });
 }
