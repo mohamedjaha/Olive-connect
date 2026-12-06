@@ -55,10 +55,9 @@ export const tourneesApi = {
 
   /** Référentiel des ressources (pour la réservation). */
   ressources: {
-    list: (params?: { type?: string; statut?: string }) =>
+    list: (params?: { etat?: string }) =>
       clientHttp.get<Ressource[]>('/ressources', {
-        type: params?.type ?? undefined,
-        etat: params?.statut ?? undefined,
+        etat: params?.etat ?? undefined,
       }),
   },
 
