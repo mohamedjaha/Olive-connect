@@ -23,8 +23,27 @@
     config = config.collections;
 
     if (db.getCollectionNames().length > 0) {
-        print('Base deja initialisee (' + db.getCollectionNames().length
-            + ' collections) : initialisation sautee, aucune donnee touchee.');
+        // Base deja peuplee : on ALIGNE les validateurs et les index (aucune
+        // donnee touchee). C'est ce qui permet d'ajouter une valeur d'enum
+        // (ex : DEMANDE_CREEE) sans reconstruire la base.
+        print('Base deja peuplee (' + db.getCollectionNames().length
+            + ' collections) : alignement des validateurs, aucune donnee touchee.');
+        config.forEach(function(c) {
+            if (db.getCollectionNames().indexOf(c.name) !== -1) {
+                var r = db.runCommand({ collMod: c.name,
+                                        validator: c.options.validator,
+                                        validationLevel: c.options.validationLevel || 'strict',
+                                        validationAction: c.options.validationAction || 'error' });
+                if (!r.ok) throw new Error('collMod ' + c.name + ' : ' + r.errmsg);
+            } else {
+                var cr = db.createCollection(c.name, c.options);
+                if (!cr.ok) throw new Error(c.name);
+            }
+            c.indexes.forEach(function(idx) {
+                db.getCollection(c.name).createIndex(idx.key, idx.options);
+            });
+        });
+        print('ALIGNEMENT TERMINE');
         return;
     }
 

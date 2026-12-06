@@ -1106,7 +1106,8 @@
                       "COLLECTE_PLANIFIEE",
                       "ALERTE_CREEE",
                       "TOURNEE_AFFECTEE",
-                      "RECEPTION_CONFIRMEE"
+                      "RECEPTION_CONFIRMEE",
+                      "DEMANDE_CREEE"
                     ]
                   },
                   "message": {

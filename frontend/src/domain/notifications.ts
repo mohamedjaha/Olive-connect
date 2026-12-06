@@ -3,6 +3,7 @@ import type { TypeNotification } from '@/types/notification';
 /** Libellé court affiché en tête d'une entrée de notification. */
 export const LIBELLE_TYPE_NOTIFICATION: Record<TypeNotification, string> = {
   COLLECTE_PLANIFIEE: 'Collecte planifiée',
+  DEMANDE_CREEE: 'Nouvelle demande',
   ALERTE_CREEE: 'Alerte terrain',
   TOURNEE_AFFECTEE: 'Tournée affectée',
   RECEPTION_CONFIRMEE: 'Réception confirmée',
@@ -19,6 +20,7 @@ export const LIBELLE_TYPE_NOTIFICATION: Record<TypeNotification, string> = {
  */
 export const ROUTE_TYPE_NOTIFICATION: Record<TypeNotification, string> = {
   COLLECTE_PLANIFIEE: '/recoltes',
+  DEMANDE_CREEE: '/recoltes',
   ALERTE_CREEE: '/alertes',
   TOURNEE_AFFECTEE: '/tournees',
   RECEPTION_CONFIRMEE: '/pressoirs',

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, Check, Leaf, MapPin, Truck, Factory } from 'lucide-react';
+import { Bell, Check, Leaf, MapPin, Truck, Factory, ClipboardList } from 'lucide-react';
 import { useNotifications, useMarquerNotificationLue } from '@/features/notifications/hooks';
 import { libelleNotification, routeNotification } from '@/domain/notifications';
 import type { TypeNotification } from '@/types/notification';
 
 const ICONE_TYPE: Record<TypeNotification, typeof Bell> = {
   COLLECTE_PLANIFIEE: Leaf,
+  DEMANDE_CREEE: ClipboardList,
   ALERTE_CREEE: MapPin,
   TOURNEE_AFFECTEE: Truck,
   RECEPTION_CONFIRMEE: Factory,

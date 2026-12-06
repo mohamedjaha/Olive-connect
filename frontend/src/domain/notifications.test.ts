@@ -9,6 +9,7 @@ import type { TypeNotification } from '@/types/notification';
 
 const TYPES: TypeNotification[] = [
   'COLLECTE_PLANIFIEE',
+  'DEMANDE_CREEE',
   'ALERTE_CREEE',
   'TOURNEE_AFFECTEE',
   'RECEPTION_CONFIRMEE',
