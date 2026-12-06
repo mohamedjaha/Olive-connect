@@ -63,8 +63,9 @@ public class TourneeController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('RESPONSABLE_COLLECTE', 'CHEF_EQUIPE', 'RESPONSABLE_LOGISTIQUE', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('RESPONSABLE_COLLECTE', 'CHEF_EQUIPE', 'RESPONSABLE_LOGISTIQUE', 'AGRICULTEUR', 'ADMIN')")
     @Operation(summary = "Lister les tournees", description = "Le chef d'equipe voit uniquement ses tournees ; "
+            + "l'agriculteur voit uniquement les tournees de ses vergers (suivi de recolte) ; "
             + "le responsable de collecte, le logisticien et l'admin voient toutes les tournees. "
             + "Filtres : ?statut=PLANIFIEE&chefEquipeId=...")
     @SecurityRequirement(name = "bearerAuth")
@@ -83,9 +84,9 @@ public class TourneeController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('RESPONSABLE_COLLECTE', 'CHEF_EQUIPE', 'RESPONSABLE_LOGISTIQUE', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('RESPONSABLE_COLLECTE', 'CHEF_EQUIPE', 'RESPONSABLE_LOGISTIQUE', 'AGRICULTEUR', 'ADMIN')")
     @Operation(summary = "Consulter une tournee", description = "Un chef d'equipe ne peut consulter que "
-            + "les tournees qui lui sont affectees (403 sinon).")
+            + "les tournees qui lui sont affectees (403 sinon) ; un agriculteur, celles de ses vergers.")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponse(responseCode = "200", description = "Tournee trouvee")
     @ApiResponse(responseCode = "400", description = "Identifiant invalide")

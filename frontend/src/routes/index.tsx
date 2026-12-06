@@ -183,7 +183,7 @@ export const router = createBrowserRouter([
       {
         path: 'tournees',
         element: (
-          <ProtectedRoute allowedRoles={['RESPONSABLE_COLLECTE', 'CHEF_EQUIPE']}>
+          <ProtectedRoute allowedRoles={['RESPONSABLE_COLLECTE', 'CHEF_EQUIPE', 'AGRICULTEUR']}>
             <LazyPageWrapper Component={TourneesListPage} />
           </ProtectedRoute>
         ),

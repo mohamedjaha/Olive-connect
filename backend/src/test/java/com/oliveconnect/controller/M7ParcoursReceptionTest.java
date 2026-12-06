@@ -118,6 +118,41 @@ class M7ParcoursReceptionTest {
     }
 
     @Test
+    void c8SuiviRecolteNotifieLeProprietaireEtListePourLagriculteur() throws Exception {
+        // 1. Creation de tournee sur SON verger -> notification TOURNEE_CREEE.
+        String tourneeId = tournee();
+        assertEquals(1, notifications.findByDestinataireIdAndLuFalse(agriculteur.getId()).stream()
+                .filter(n -> n.getType() == TypeNotification.TOURNEE_CREEE).count());
+
+        // 2. Le chef met l'avancement a 50 % -> notification AVANCEMENT_RECOLTE.
+        mvc.perform(put("/api/tournees/" + tourneeId + "/avancement").with(jeton(chef))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"vergerId\":\"" + verger.getId().toHexString()
+                                + "\",\"avancement\":50,\"quantiteRecolteeKg\":1000}"))
+                .andExpect(status().isOk());
+        assertTrue(notifications.findByDestinataireIdAndLuFalse(agriculteur.getId()).stream()
+                .anyMatch(n -> n.getType() == TypeNotification.AVANCEMENT_RECOLTE
+                        && n.getMessage().contains("50 %")));
+
+        // 3. Avancement 100 % -> tournée TERMINEE -> message de fin.
+        mvc.perform(put("/api/tournees/" + tourneeId + "/avancement").with(jeton(chef))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"vergerId\":\"" + verger.getId().toHexString()
+                                + "\",\"avancement\":100,\"quantiteRecolteeKg\":3000}"))
+                .andExpect(status().isOk());
+        assertTrue(notifications.findByDestinataireIdAndLuFalse(agriculteur.getId()).stream()
+                .anyMatch(n -> n.getType() == TypeNotification.AVANCEMENT_RECOLTE
+                        && n.getMessage().contains("terminee")));
+
+        // 4. L'agriculteur lit ses tournées (suivi) ; un autre rôle non concerné non.
+        mvc.perform(get("/api/tournees").with(jeton(agriculteur)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/tournees").with(jeton(responsablePressoir)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void c6DemandesDeclareesNotifientLesResponsablesDeCollecte() throws Exception {
         // La declaration : PLANIFIEE puis URGENTE — chaque cas doit notifier
         // tous les responsables de collecte actifs.

@@ -13,6 +13,7 @@ import {
 } from '@/features/tournees/hooks';
 import { TourneeForm } from '@/features/tournees/TourneeForm';
 import { useListeFiltrable } from '@/features/listes/useListeFiltrable';
+import { useRoleAccess } from '@/auth/SessionContext';
 import { LIBELLE_STATUT_TOURNEE } from '@/domain/libelles';
 
 const STATUT_OPTIONS = [
@@ -26,6 +27,9 @@ const STATUT_OPTIONS = [
 export function TourneesListPage() {
   const navigate = useNavigate();
   const liste = useListeFiltrable({ statut: '', chefEquipeId: '' }, 20);
+  // L'agriculteur consulte en lecture seule (suivi de la recolte de ses vergers) :
+  // ni bouton de creation, ni filtre par chef.
+  const peutCreer = useRoleAccess(['RESPONSABLE_COLLECTE', 'ADMIN']);
 
   const { data } = useTournees({
     page: liste.page,
@@ -58,13 +62,15 @@ export function TourneesListPage() {
           </Button>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Tournées</h1>
         </div>
-        <Button
-          onClick={() => setCreateModalOpen(true)}
-          disabled={createTourneeMutation.isPending}
-          className="flex items-center gap-2 whitespace-nowrap"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" /> Nouvelle tournée
-        </Button>
+        {peutCreer && (
+          <Button
+            onClick={() => setCreateModalOpen(true)}
+            disabled={createTourneeMutation.isPending}
+            className="flex items-center gap-2 whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" /> Nouvelle tournée
+          </Button>
+        )}
       </div>
 
       <Card>

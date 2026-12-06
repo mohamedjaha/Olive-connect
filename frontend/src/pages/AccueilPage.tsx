@@ -42,7 +42,7 @@ const LIENS: Array<{
   { nom: 'Carte', href: '/carte', icone: MapPin, roles: null },
   { nom: 'Vergers', href: '/vergers', icone: TreePine, roles: ['AGRICULTEUR', 'RESPONSABLE_COLLECTE', 'ADMIN'] },
   { nom: 'Alertes', href: '/alertes', icone: AlertTriangle, roles: ['AGRICULTEUR', 'RESPONSABLE_COLLECTE', 'ADMIN'] },
-  { nom: 'Tournées', href: '/tournees', icone: ClipboardList, roles: ['RESPONSABLE_COLLECTE', 'ADMIN'] },
+  { nom: 'Tournées', href: '/tournees', icone: ClipboardList, roles: ['RESPONSABLE_COLLECTE', 'AGRICULTEUR', 'ADMIN'] },
   { nom: 'Ressources', href: '/ressources', icone: Truck, roles: ['RESPONSABLE_LOGISTIQUE', 'ADMIN'] },
   { nom: 'Pressoirs', href: '/pressoirs', icone: Factory, roles: ['RESPONSABLE_PRESSOIR', 'RESPONSABLE_COLLECTE', 'ADMIN'] },
   { nom: 'Réceptions', href: '/receptions', icone: ClipboardCheck, roles: ['RESPONSABLE_PRESSOIR', 'RESPONSABLE_COLLECTE', 'ADMIN'] },
