@@ -8,17 +8,21 @@ import com.oliveconnect.model.Creneau;
 import com.oliveconnect.model.EtapeCollecte;
 import com.oliveconnect.model.Ressource;
 import com.oliveconnect.model.Tournee;
+import com.oliveconnect.model.Reception;
 import com.oliveconnect.model.Utilisateur;
 import com.oliveconnect.model.Verger;
 import com.oliveconnect.model.enums.EtatRessource;
 import com.oliveconnect.model.enums.Role;
 import com.oliveconnect.model.enums.StatutAffectation;
 import com.oliveconnect.model.enums.StatutTournee;
+import com.oliveconnect.model.enums.StatutReception;
 import com.oliveconnect.notification.AvancementMajEvent;
 import com.oliveconnect.notification.TourneeAffecteeEvent;
 import com.oliveconnect.notification.TourneeCreeeEvent;
 import com.oliveconnect.repository.AffectationRepository;
 import com.oliveconnect.repository.RessourceRepository;
+import com.oliveconnect.repository.ReceptionRepository;
+import com.oliveconnect.repository.DemandeRecolteRepository;
 import com.oliveconnect.repository.TourneeRepository;
 import com.oliveconnect.repository.UtilisateurRepository;
 import com.oliveconnect.repository.VergerRepository;
@@ -66,6 +70,8 @@ public class TourneeService {
     private final UtilisateurAuthentifie authentifie;
     private final MongoTemplate mongo;
     private final ApplicationEventPublisher evenements;
+    private final ReceptionRepository receptions;
+    private final DemandeRecolteRepository demandes;
 
     public TourneeService(TourneeRepository tournees,
                           AffectationRepository affectations,
@@ -74,7 +80,9 @@ public class TourneeService {
                           VergerRepository vergers,
                           UtilisateurAuthentifie authentifie,
                           MongoTemplate mongo,
-                          ApplicationEventPublisher evenements) {
+                          ApplicationEventPublisher evenements,
+                          ReceptionRepository receptions,
+                          DemandeRecolteRepository demandes) {
         this.tournees = tournees;
         this.affectations = affectations;
         this.ressources = ressources;
@@ -83,6 +91,8 @@ public class TourneeService {
         this.authentifie = authentifie;
         this.mongo = mongo;
         this.evenements = evenements;
+        this.receptions = receptions;
+        this.demandes = demandes;
     }
 
     /** Creation d'une tournee : etapes, reservations, evenement de notification. */
@@ -127,12 +137,17 @@ public class TourneeService {
             if (!vergers.existsById(vergerId)) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Verger introuvable");
             }
+            ObjectId demandeId = etape.getDemandeId() == null ? null : objectId(etape.getDemandeId());
+            if (demandeId != null && demandes.findById(demandeId)
+                    .filter(d -> vergerId.equals(d.getVergerId())).isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cette demande ne correspond pas au verger.");
+            }
             etapes.add(EtapeCollecte.builder()
                     .vergerId(vergerId)
                     .ordre(etape.getOrdre() == null ? ordreParDefaut : etape.getOrdre())
                     .avancement(0.0)
                     .quantiteRecolteeKg(0.0)
-                    .demandeId(etape.getDemandeId() == null ? null : objectId(etape.getDemandeId()))
+                    .demandeId(demandeId)
                     .build());
             ordreParDefaut++;
         }
@@ -247,8 +262,14 @@ public class TourneeService {
         utilisateurs.findAllById(idsChefs).forEach(u -> nomsChefs.put(u.getId(),
                 java.util.stream.Stream.of(u.getPrenom(), u.getNom()).filter(Objects::nonNull)
                         .collect(Collectors.joining(" "))));
+        List<ObjectId> idsTournees = liste.stream().filter(t -> t.getStatut() == StatutTournee.TERMINEE)
+                .map(Tournee::getId).toList();
+        Set<ObjectId> transferees = idsTournees.isEmpty() || !estChef() ? Set.of() :
+                receptions.findByTourneeIdInAndStatutNot(idsTournees, StatutReception.ANNULEE)
+                        .stream().map(Reception::getTourneeId).collect(Collectors.toSet());
         return liste.stream()
-                .map(t -> TourneeResponse.of(t, nomsVergers, nomsChefs.get(t.getChefEquipeId())))
+                .map(t -> TourneeResponse.of(t, nomsVergers, nomsChefs.get(t.getChefEquipeId()),
+                        transferees.contains(t.getId())))
                 .toList();
     }
 

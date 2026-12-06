@@ -10,4 +10,6 @@ public interface ReceptionRepository extends MongoRepository<Reception, ObjectId
     List<Reception> findByPressoirId(ObjectId pressoirId);
     List<Reception> findByPressoirIdAndStatut(ObjectId pressoirId, StatutReception statut);
     boolean existsByPressoirId(ObjectId pressoirId);
+    boolean existsByTourneeIdAndStatutNot(ObjectId tourneeId, StatutReception statut);
+    List<Reception> findByTourneeIdInAndStatutNot(List<ObjectId> tournees, StatutReception statut);
 }

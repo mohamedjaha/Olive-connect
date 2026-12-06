@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Plus, ChevronLeft, Calendar, User, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
@@ -11,7 +11,7 @@ import {
   useCreateTournee,
   useChefsEquipe,
 } from '@/features/tournees/hooks';
-import { TourneeForm } from '@/features/tournees/TourneeForm';
+import { TourneeForm, type DemandeTournee } from '@/features/tournees/TourneeForm';
 import { useListeFiltrable } from '@/features/listes/useListeFiltrable';
 import { useRoleAccess } from '@/auth/SessionContext';
 import { LIBELLE_STATUT_TOURNEE } from '@/domain/libelles';
@@ -33,6 +33,7 @@ export function TourneesListPage() {
 
 function TourneesConsultation() {
   const navigate = useNavigate();
+  const location = useLocation();
   const liste = useListeFiltrable({ statut: '', chefEquipeId: '' }, 20);
   // L'agriculteur consulte en lecture seule (suivi de la recolte de ses vergers) :
   // ni bouton de creation, ni filtre par chef.
@@ -58,12 +59,18 @@ function TourneesConsultation() {
   const totalPages = data?.totalPages ?? 0;
   const totalElements = data?.totalElements ?? 0;
 
-  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const demande = (location.state as { demande?: DemandeTournee } | null)?.demande;
+  const [creationManuelle, setCreationManuelle] = useState(false);
+  const createModalOpen = peutCreer && (creationManuelle || Boolean(demande));
+  const fermerCreation = () => {
+    setCreationManuelle(false);
+    if (demande) navigate(location.pathname, { replace: true, state: null });
+  };
 
   const handleCreate = async (donnees: Parameters<typeof createTourneeMutation.mutateAsync>[0]) => {
     try {
       await createTourneeMutation.mutateAsync(donnees);
-      setCreateModalOpen(false);
+      fermerCreation();
     } catch {
       // L'erreur de la mutation est affichée dans la modale.
     }
@@ -84,7 +91,7 @@ function TourneesConsultation() {
           <Button
             onClick={() => {
               createTourneeMutation.reset();
-              setCreateModalOpen(true);
+              setCreationManuelle(true);
             }}
             disabled={createTourneeMutation.isPending}
             className="flex items-center gap-2 whitespace-nowrap"
@@ -240,7 +247,7 @@ function TourneesConsultation() {
 
       <Modal
         isOpen={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
+        onClose={fermerCreation}
         title="Nouvelle tournée"
         size="full"
       >
@@ -250,9 +257,10 @@ function TourneesConsultation() {
           </p>
         )}
         <TourneeForm
+          demande={demande}
           onSubmit={handleCreate}
           isLoading={createTourneeMutation.isPending}
-          onAnnuler={() => setCreateModalOpen(false)}
+          onAnnuler={fermerCreation}
         />
       </Modal>
     </div>

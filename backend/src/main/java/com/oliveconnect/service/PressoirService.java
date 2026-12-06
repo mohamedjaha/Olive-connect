@@ -95,8 +95,11 @@ public class PressoirService {
 
     // Calcul derive, jamais stocke. Le responsable de collecte peut consulter la capacite pour planifier.
     public double capaciteDisponibleKg(ObjectId id) {
-        Pressoir p = consulter(id);
-        return p.getCapaciteTotaleKg() - sommeEnAttente(id);
+        return capaciteDisponibleKg(consulter(id));
+    }
+
+    double capaciteDisponibleKg(Pressoir p) {
+        return p.getCapaciteTotaleKg() - sommeEnAttente(p.getId());
     }
 
     private double sommeEnAttente(ObjectId id) {

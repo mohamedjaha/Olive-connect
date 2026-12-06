@@ -11,7 +11,8 @@ export type TypeNotification =
   | 'TOURNEE_CREEE'
   | 'AVANCEMENT_RECOLTE'
   | 'TOURNEE_AFFECTEE'
-  | 'RECEPTION_CONFIRMEE';
+  | 'RECEPTION_CONFIRMEE'
+  | 'RECEPTION_A_TRAITER';
 
 /** Notification telle que renvoyée par `NotificationResponse`. */
 export interface Notification {

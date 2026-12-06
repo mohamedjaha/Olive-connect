@@ -9,7 +9,7 @@ const CHEFS_EQUIPE: ChefEquipe[] = [
   { id: 'chef-3', nom: 'Karim Gharbi', telephone: '+216 22 555 666' },
 ];
 
-const TOURNEEES: Tournee[] = [
+export const TOURNEEES: Tournee[] = [
   {
     id: 'tournee-1',
     dateDebut: '2026-12-03T08:00:00Z',

@@ -215,9 +215,10 @@ function lireJetonDepuisStockage(): string | null {
 }
 
 function messageDe(corps: unknown): string | null {
-  if (corps && typeof corps === 'object' && 'message' in corps) {
-    const message = (corps as { message?: unknown }).message;
+  if (corps && typeof corps === 'object') {
+    const { message, detail } = corps as { message?: unknown; detail?: unknown };
     if (typeof message === 'string' && message.trim()) return message;
+    if (typeof detail === 'string' && detail.trim()) return detail;
   }
   return null;
 }

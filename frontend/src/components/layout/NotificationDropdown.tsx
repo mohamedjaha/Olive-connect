@@ -13,6 +13,7 @@ const ICONE_TYPE: Record<TypeNotification, typeof Bell> = {
   AVANCEMENT_RECOLTE: Activity,
   TOURNEE_AFFECTEE: Truck,
   RECEPTION_CONFIRMEE: Factory,
+  RECEPTION_A_TRAITER: Factory,
 };
 
 function formaterDate(valeur: string): string {
@@ -127,7 +128,7 @@ export function NotificationDropdown() {
                   return (
                     <li key={notification.id}>
                       <Link
-                        to={routeNotification(notification.type)}
+                        to={routeNotification(notification.type, notification.objetId)}
                         onClick={() => traiter(notification.id)}
                         className="flex items-start gap-3 p-4 transition-colors hover:bg-[var(--color-paper-3)]"
                         style={{ background: 'var(--color-accent-soft)' }}

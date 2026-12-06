@@ -45,6 +45,8 @@ public class TourneeResponse {
     @Schema(description = "Version optimiste (M6.4)")
     private Long version;
 
+    private boolean receptionTransmise;
+
     @Schema(description = "Etapes imbriquees (vergers de la tournee)")
     private List<EtapeResponse> etapes;
 
@@ -74,7 +76,8 @@ public class TourneeResponse {
         private String demandeId;
     }
 
-    public static TourneeResponse of(Tournee tournee, Map<ObjectId, String> nomsVergers, String chefEquipeNom) {
+    public static TourneeResponse of(Tournee tournee, Map<ObjectId, String> nomsVergers,
+                                    String chefEquipeNom, boolean receptionTransmise) {
         List<EtapeResponse> etapes = tournee.getEtapes() == null
                 ? List.of()
                 : tournee.getEtapes().stream().map(e -> etape(e, nomsVergers.get(e.getVergerId()))).toList();
@@ -90,6 +93,7 @@ public class TourneeResponse {
                 .chefEquipeNom(chefEquipeNom)
                 .avancementGlobal(moyenne)
                 .version(tournee.getVersion())
+                .receptionTransmise(receptionTransmise)
                 .etapes(etapes)
                 .build();
     }

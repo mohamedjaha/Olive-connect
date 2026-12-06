@@ -143,7 +143,7 @@ export const router = createBrowserRouter([
       {
         path: 'vergers',
         element: (
-          <ProtectedRoute allowedRoles={['AGRICULTEUR', 'RESPONSABLE_COLLECTE']}>
+          <ProtectedRoute allowedRoles={['AGRICULTEUR', 'RESPONSABLE_COLLECTE', 'ADMIN']}>
             <LazyPageWrapper Component={VergersListPage} />
           </ProtectedRoute>
         ),
@@ -156,7 +156,7 @@ export const router = createBrowserRouter([
       {
         path: 'vergers/:id',
         element: (
-          <ProtectedRoute allowedRoles={['AGRICULTEUR', 'RESPONSABLE_COLLECTE']}>
+          <ProtectedRoute allowedRoles={['AGRICULTEUR', 'RESPONSABLE_COLLECTE', 'ADMIN']}>
             <LazyPageWrapper Component={VergerDetailPage} />
           </ProtectedRoute>
         ),
@@ -164,7 +164,7 @@ export const router = createBrowserRouter([
       {
         path: 'recoltes',
         element: (
-          <ProtectedRoute allowedRoles={['AGRICULTEUR', 'RESPONSABLE_COLLECTE']}>
+          <ProtectedRoute allowedRoles={['AGRICULTEUR', 'RESPONSABLE_COLLECTE', 'ADMIN']}>
             <LazyPageWrapper Component={RecoltesListPage} />
           </ProtectedRoute>
         ),
@@ -172,7 +172,7 @@ export const router = createBrowserRouter([
       {
         path: 'alertes',
         element: (
-          <ProtectedRoute allowedRoles={['AGRICULTEUR', 'RESPONSABLE_COLLECTE']}>
+          <ProtectedRoute allowedRoles={['AGRICULTEUR', 'RESPONSABLE_COLLECTE', 'ADMIN']}>
             <LazyPageWrapper Component={AlertesListPage} />
           </ProtectedRoute>
         ),
@@ -180,7 +180,7 @@ export const router = createBrowserRouter([
       {
         path: 'tournees',
         element: (
-          <ProtectedRoute allowedRoles={['RESPONSABLE_COLLECTE', 'CHEF_EQUIPE', 'AGRICULTEUR']}>
+          <ProtectedRoute allowedRoles={['RESPONSABLE_COLLECTE', 'CHEF_EQUIPE', 'AGRICULTEUR', 'ADMIN']}>
             <LazyPageWrapper Component={TourneesListPage} />
           </ProtectedRoute>
         ),
@@ -202,7 +202,7 @@ export const router = createBrowserRouter([
       {
         path: 'ressources',
         element: (
-          <ProtectedRoute allowedRoles={['RESPONSABLE_LOGISTIQUE']}>
+          <ProtectedRoute allowedRoles={['RESPONSABLE_LOGISTIQUE', 'ADMIN']}>
             <LazyPageWrapper Component={RessourcesListPage} />
           </ProtectedRoute>
         ),

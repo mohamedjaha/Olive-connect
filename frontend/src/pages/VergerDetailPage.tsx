@@ -62,6 +62,7 @@ export function VergerDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const peutGererCollecte = useRoleAccess(['RESPONSABLE_COLLECTE', 'ADMIN']);
+  const peutDeclarer = useRoleAccess(['AGRICULTEUR']);
   const [activeTab, setActiveTab] = useState<'detail' | 'recoltes' | 'alertes'>('detail');
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [createRecolteOpen, setCreateRecolteOpen] = useState(false);
@@ -279,15 +280,15 @@ export function VergerDetailPage() {
       {activeTab === 'detail' && (
         <VergerDetailContent
           verger={verger}
-          onDeclarerRecolte={() => setCreateRecolteOpen(true)}
-          onSignalerAlerte={() => setCreateAlerteOpen(true)}
+          onDeclarerRecolte={peutDeclarer ? () => setCreateRecolteOpen(true) : undefined}
+          onSignalerAlerte={peutDeclarer ? () => setCreateAlerteOpen(true) : undefined}
         />
       )}
       {activeTab === 'recoltes' && (
         <RecoltesTab
           recoltes={recoltes}
           isLoading={recoltesLoading}
-          onCreate={() => setCreateRecolteOpen(true)}
+          onCreate={peutDeclarer ? () => setCreateRecolteOpen(true) : undefined}
           onAnnuler={handleAnnulerRecolte}
           onDemarrer={peutGererCollecte ? handleDemarrerRecolte : undefined}
           onTerminer={peutGererCollecte ? handleTerminerRecolte : undefined}
@@ -301,7 +302,7 @@ export function VergerDetailPage() {
         <AlertesTab
           alertes={alertes}
           isLoading={alertesLoading}
-          onCreate={() => setCreateAlerteOpen(true)}
+          onCreate={peutDeclarer ? () => setCreateAlerteOpen(true) : undefined}
           onMettreEnCours={handleMettreEnCours}
           setTraiterAlerteId={setTraiterAlerteId}
           traiterLoading={traiterAlerteMutation.isPending}
@@ -509,8 +510,8 @@ function VergerDetailContent({
   onSignalerAlerte,
 }: {
   verger: Verger;
-  onDeclarerRecolte: () => void;
-  onSignalerAlerte: () => void;
+  onDeclarerRecolte?: () => void;
+  onSignalerAlerte?: () => void;
 }): React.ReactElement {
   return (
     <div className="space-y-6 py-4">
@@ -565,12 +566,12 @@ function VergerDetailContent({
           <CardTitle>Actions rapides</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
-          <Button variant="outline" onClick={onDeclarerRecolte} className="flex items-center gap-2 whitespace-nowrap">
+          {onDeclarerRecolte && <Button variant="outline" onClick={onDeclarerRecolte} className="flex items-center gap-2 whitespace-nowrap">
             <Plus className="w-4 h-4" aria-hidden="true" /> Déclarer une récolte
-          </Button>
-          <Button variant="outline" onClick={onSignalerAlerte} className="flex items-center gap-2 whitespace-nowrap">
+          </Button>}
+          {onSignalerAlerte && <Button variant="outline" onClick={onSignalerAlerte} className="flex items-center gap-2 whitespace-nowrap">
             <AlertTriangle className="w-4 h-4" aria-hidden="true" /> Signaler une alerte
-          </Button>
+          </Button>}
         </CardContent>
       </Card>
     </div>
@@ -599,7 +600,7 @@ function DetailRow({
 interface RecoltesTabProps {
   recoltes: Recolte[];
   isLoading: boolean;
-  onCreate: () => void;
+  onCreate?: () => void;
   onAnnuler: (id: string) => void;
   onDemarrer?: (id: string) => void;
   onTerminer?: (id: string) => void;
@@ -634,9 +635,9 @@ function RecoltesTab({
       {erreur && <p role="alert" style={{ color: 'var(--color-error)' }}>{erreur}</p>}
       <div className="flex justify-between items-center">
         <h2 className="text-lg font-semibold">Récoltes déclarées</h2>
-        <Button onClick={onCreate}>
+        {onCreate && <Button onClick={onCreate}>
           <Plus className="w-4 h-4 mr-1" /> Déclarer
-        </Button>
+        </Button>}
       </div>
 
       {recoltes.length === 0 ? (
@@ -751,7 +752,7 @@ function RecolteRow({
 interface AlertesTabProps {
   alertes: Alerte[];
   isLoading: boolean;
-  onCreate: () => void;
+  onCreate?: () => void;
   onMettreEnCours: (id: string) => void;
   setTraiterAlerteId: (id: string) => void;
   traiterLoading: boolean;
@@ -777,9 +778,9 @@ function AlertesTab({
     <div className="space-y-4 py-4">
       <div className="flex justify-between items-center">
         <h2 className="text-lg font-semibold">Alertes terrain</h2>
-        <Button onClick={onCreate}>
+        {onCreate && <Button onClick={onCreate}>
           <Plus className="w-4 h-4 mr-1" /> Signaler
-        </Button>
+        </Button>}
       </div>
 
       {alertes.length === 0 ? (

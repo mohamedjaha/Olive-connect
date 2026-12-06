@@ -4,6 +4,8 @@ import type {
   ReceptionConfirmation,
   ReceptionModification,
   ReceptionRequest,
+  DestinationReception,
+  TransfertReception,
 } from '@/types/reception';
 
 /**
@@ -23,6 +25,11 @@ export const receptionsApi = {
 
   /** Une réception par identifiant. */
   get: (id: string) => clientHttp.get<Reception>(`/receptions/${id}`),
+
+  destinations: () => clientHttp.get<DestinationReception[]>('/receptions/destinations'),
+
+  transmettre: (tourneeId: string, data: TransfertReception) =>
+    clientHttp.post<Reception>(`/receptions/transferts/${tourneeId}`, data),
 
   /** Déclare une réception EN_ATTENTE (réserve la capacité du pressoir). */
   creer: (data: ReceptionRequest) =>

@@ -14,6 +14,7 @@ import { LIBELLE_STATUT_TOURNEE } from '@/domain/libelles';
 import type { AvancementRequest, Etape, Tournee } from '@/types/tournee';
 import { useSession } from '@/auth/SessionContext';
 import { ErreurApi } from '@/api/client';
+import { TransfertReceptionForm } from '@/features/receptions/TransfertReceptionForm';
 
 /**
  * Vue Chef d'équipe (M6 F3.3).
@@ -36,6 +37,8 @@ export function ChefEquipeView() {
   const [selection, setSelection] = useState<{ tournee: Tournee; etape: Etape } | null>(null);
   const [avancement, setAvancement] = useState<string>('');
   const [quantite, setQuantite] = useState<string>('');
+  const [transfert, setTransfert] = useState<Tournee | null>(null);
+  const [confirmationTransfert, setConfirmationTransfert] = useState(false);
 
   const ouvrirModale = (tournee: Tournee, etape: Etape) => {
     mettreAJourAvancement.reset();
@@ -59,11 +62,15 @@ export function ChefEquipeView() {
     if (quantite) donnees.quantiteRecolteeKg = Number(quantite);
 
     try {
-      await mettreAJourAvancement.mutateAsync({
+      const resultat = await mettreAJourAvancement.mutateAsync({
         id: tournee.id,
         data: donnees,
       });
       setSelection(null);
+      if (resultat?.statut === 'TERMINEE' && !resultat.receptionTransmise) {
+        setConfirmationTransfert(false);
+        setTransfert(resultat);
+      }
     } catch (erreur) {
       if (erreur instanceof ErreurApi && erreur.statut === 409) await refetch();
     }
@@ -85,6 +92,7 @@ export function ChefEquipeView() {
         </h1>
       </div>
 
+      {confirmationTransfert && <p role="status">La tournée a été transmise au responsable du pressoir.</p>}
       {isPending ? (
         <p role="status">Chargement des tournées…</p>
       ) : isError ? (
@@ -119,6 +127,13 @@ export function ChefEquipeView() {
                       })}
                     </span>
                     <span>Avancement global : {tournee.avancementGlobal?.toFixed(0) ?? 0}%</span>
+                    {tournee.statut === 'TERMINEE' && (
+                      tournee.receptionTransmise ? <span>Transmise au pressoir</span> : (
+                        <Button variant="outline" size="sm" onClick={() => setTransfert(tournee)}>
+                          Transmettre au pressoir
+                        </Button>
+                      )
+                    )}
                   </div>
                   <div className="divide-y" style={{ borderColor: 'var(--color-rule)' }}>
                     {tournee.etapes.map((etape, index) => (
@@ -178,6 +193,7 @@ export function ChefEquipeView() {
             label="Avancement (%) *"
             type="number"
             min="0"
+            step="any"
             max="100"
             value={avancement}
             onChange={(e) => setAvancement(e.target.value)}
@@ -187,6 +203,7 @@ export function ChefEquipeView() {
             label="Kg récoltés"
             type="number"
             min="0"
+            step="any"
             value={quantite}
             onChange={(e) => setQuantite(e.target.value)}
             placeholder="ex: 2500"
@@ -219,6 +236,18 @@ export function ChefEquipeView() {
           </Button>
         </div>
       </div>
+    </Modal>
+    <Modal isOpen={transfert !== null} onClose={() => setTransfert(null)} title="Transmettre la tournée au pressoir" size="md">
+      {transfert && (
+        <TransfertReceptionForm
+          tournee={transfert}
+          onAnnuler={() => setTransfert(null)}
+          onTransmis={() => {
+            setTransfert(null);
+            setConfirmationTransfert(true);
+          }}
+        />
+      )}
     </Modal>
     </div>
   );

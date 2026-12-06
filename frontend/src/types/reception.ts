@@ -44,6 +44,20 @@ export interface ReceptionRequest {
   origine?: string;
 }
 
+export interface DestinationReception {
+  pressoirId: string;
+  pressoirNom: string;
+  responsableId: string;
+  prenom: string;
+  nom: string;
+}
+
+export interface TransfertReception {
+  pressoirId: string;
+  responsableId: string;
+  poidsPrevuKg: number;
+}
+
 /**
  * Corps de `PUT /api/receptions/{id}` : uniquement tant que la réception est
  * `EN_ATTENTE`. Tous les champs sont facultatifs.

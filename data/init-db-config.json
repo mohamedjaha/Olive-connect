@@ -1107,6 +1107,7 @@
                       "ALERTE_CREEE",
                       "TOURNEE_AFFECTEE",
                       "RECEPTION_CONFIRMEE",
+                      "RECEPTION_A_TRAITER",
                       "DEMANDE_CREEE",
                       "TOURNEE_CREEE",
                       "AVANCEMENT_RECOLTE"

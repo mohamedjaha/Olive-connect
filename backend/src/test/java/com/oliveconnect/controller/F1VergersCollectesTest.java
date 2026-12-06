@@ -326,13 +326,17 @@ class F1VergersCollectesTest {
         mvc.perform(put("/api/demandes/" + id + "/planifier").with(jeton(responsable)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("PLANIFIEE"));
         mvc.perform(put("/api/demandes/" + id + "/planifier").with(jeton(responsable)))
-                .andExpect(status().isConflict());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("PLANIFIEE"));
+        mvc.perform(put("/api/demandes/" + id + "/demarrer").with(jeton(responsable)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(
+                        "Aucune tournée active pour cette demande. Créez une tournée depuis la demande, puis démarrez la récolte."));
         // Audit C4 : demarrer exige une tournee active couvrant le verger.
         creerTournee(a1, chefEquipe, StatutTournee.PLANIFIEE);
         mvc.perform(put("/api/demandes/" + id + "/demarrer").with(jeton(responsable)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("EN_COURS"));
         mvc.perform(put("/api/demandes/" + id + "/demarrer").with(jeton(responsable)))
-                .andExpect(status().isConflict());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("EN_COURS"));
         // Terminer exige une tournee TERMINEE couvrant le verger.
         creerTournee(a1, chefEquipe, StatutTournee.TERMINEE);
         mvc.perform(put("/api/demandes/" + id + "/terminer").with(jeton(chefEquipe)))

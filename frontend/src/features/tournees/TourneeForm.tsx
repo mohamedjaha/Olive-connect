@@ -10,14 +10,21 @@ import { useChefsEquipe, useRessourcesDisponibles } from './hooks';
 import { versIsoUtc } from './dates';
 import type { TourneeCreate } from '@/types/tournee';
 
+export interface DemandeTournee {
+  id: string;
+  vergerId: string;
+  nomVerger: string;
+}
+
 interface Props {
+  demande?: DemandeTournee;
   onSubmit: (data: TourneeCreate) => Promise<void>;
   isLoading: boolean;
   /** Ferme le formulaire (modale) ; par défaut, réinitialise les champs. */
   onAnnuler?: () => void;
 }
 
-export function TourneeForm({ onSubmit, isLoading, onAnnuler }: Props) {
+export function TourneeForm({ demande, onSubmit, isLoading, onAnnuler }: Props) {
   const { data: vergers = [] } = useReferentielVergers();
   const { data: chefs = [] } = useChefsEquipe();
   const { data: ressources = [] } = useRessourcesDisponibles();
@@ -28,7 +35,7 @@ export function TourneeForm({ onSubmit, isLoading, onAnnuler }: Props) {
       dateDebut: '',
       dateFin: '',
       chefEquipeId: '',
-      vergers: [{ vergerId: '', ordre: 1, demandeId: '' }],
+      vergers: [{ vergerId: demande?.vergerId ?? '', ordre: 1, demandeId: demande?.id ?? '' }],
       ressources: [],
     },
   });
@@ -136,13 +143,18 @@ export function TourneeForm({ onSubmit, isLoading, onAnnuler }: Props) {
               className="grid grid-cols-1 sm:grid-cols-12 items-end gap-3 border-b border-solid pb-3"
               style={{ borderColor: 'var(--color-rule)' }}
             >
-              <Select
+              {demande && index === 0 ? (
+                <div className="sm:col-span-5">
+                  <Input label="Verger de la demande" value={demande.nomVerger} readOnly />
+                  <input type="hidden" {...form.register(`vergers.${index}.vergerId`)} />
+                </div>
+              ) : <Select
                 label={`Verger ${index + 1} *`}
                 options={vergerOptions}
                 error={erreurVerger}
                 {...form.register(`vergers.${index}.vergerId`)}
                 className="sm:col-span-5"
-              />
+              />}
               <Input
                 label="Ordre"
                 type="number"
@@ -154,7 +166,12 @@ export function TourneeForm({ onSubmit, isLoading, onAnnuler }: Props) {
                 {...form.register(`vergers.${index}.ordre`)}
                 className="sm:col-span-2"
               />
-              <Input
+              {demande && index === 0 ? (
+                <div className="sm:col-span-4">
+                  <span>Demande liée à cette étape</span>
+                  <input type="hidden" {...form.register(`vergers.${index}.demandeId`)} />
+                </div>
+              ) : <Input
                 label="Demande (optionnel)"
                 placeholder="ID de la demande de récolte"
                 error={
@@ -162,13 +179,13 @@ export function TourneeForm({ onSubmit, isLoading, onAnnuler }: Props) {
                 }
                 {...form.register(`vergers.${index}.demandeId`)}
                 className="sm:col-span-4"
-              />
+              />}
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => supprimerEtape(index)}
-                disabled={etapes.length === 1}
+                disabled={etapes.length === 1 || (Boolean(demande) && index === 0)}
                 aria-label="Supprimer cette étape"
                 className="justify-self-start sm:justify-self-end sm:col-span-1"
               >

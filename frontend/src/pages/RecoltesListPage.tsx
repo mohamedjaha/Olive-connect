@@ -170,6 +170,9 @@ export function RecoltesListPage() {
                   nomVerger={parId(recolte.vergerId)}
                   onAnnuler={handleAnnuler}
                   onPlanifier={peutPlanifier ? handlePlanifier : undefined}
+                  onCreerTournee={peutPlanifier ? () => navigate('/tournees', {
+                    state: { demande: { id: recolte.id, vergerId: recolte.vergerId, nomVerger: parId(recolte.vergerId) } },
+                  }) : undefined}
                   onDemarrer={peutPlanifier ? handleDemarrer : undefined}
                   onTerminer={peutPlanifier ? handleTerminer : undefined}
                   actionLoading={actionLoading}
@@ -228,6 +231,7 @@ interface RecolteRowProps {
   nomVerger: string;
   onAnnuler: (id: string) => void;
   onPlanifier?: (id: string) => void;
+  onCreerTournee?: () => void;
   onDemarrer?: (id: string) => void;
   onTerminer?: (id: string) => void;
   actionLoading: string | null;
@@ -238,6 +242,7 @@ function RecolteRow({
   nomVerger,
   onAnnuler,
   onPlanifier,
+  onCreerTournee,
   onDemarrer,
   onTerminer,
   actionLoading,
@@ -297,6 +302,11 @@ function RecolteRow({
               disabled={actionLoading !== null}
             >
               Démarrer
+            </Button>
+          )}
+          {onCreerTournee && recolte.statut === 'PLANIFIEE' && (
+            <Button variant="outline" size="sm" onClick={onCreerTournee} disabled={actionLoading !== null}>
+              Créer une tournée
             </Button>
           )}
           {onTerminer && (recolte.statut === 'PLANIFIEE' || actions.includes('TERMINER')) && (

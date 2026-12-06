@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useRoleAccess } from '@/auth/SessionContext';
 import { VergerList } from '@/features/vergers/VergerList';
 import { VergerForm } from '@/features/vergers/VergerForm';
 import { Modal } from '@/components/ui/Modal';
@@ -8,6 +9,7 @@ import type { Verger } from '@/types/verger';
 
 export function VergersListPage() {
   const navigate = useNavigate();
+  const peutCreer = useRoleAccess(['AGRICULTEUR']);
   const [modalOpen, setModalOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [selectedVerger, setSelectedVerger] = useState<Verger | null>(null);
@@ -50,7 +52,7 @@ export function VergersListPage() {
         </h1>
       </div>
 
-      <VergerList onCreate={handleCreate} onEdit={handleEdit} onView={handleView} />
+      <VergerList onCreate={peutCreer ? handleCreate : undefined} onEdit={handleEdit} onView={handleView} />
 
       {/* Modal Création/Édition */}
       <Modal

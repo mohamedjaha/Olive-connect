@@ -15,6 +15,7 @@ const TYPES: TypeNotification[] = [
   'AVANCEMENT_RECOLTE',
   'TOURNEE_AFFECTEE',
   'RECEPTION_CONFIRMEE',
+  'RECEPTION_A_TRAITER',
 ];
 
 describe('routeNotification', () => {
@@ -30,6 +31,8 @@ describe('routeNotification', () => {
     expect(routeNotification('ALERTE_CREEE')).toBe('/alertes');
     expect(routeNotification('TOURNEE_AFFECTEE')).toBe('/tournees');
     expect(routeNotification('RECEPTION_CONFIRMEE')).toBe('/pressoirs');
+    expect(routeNotification('RECEPTION_A_TRAITER')).toBe('/receptions');
+    expect(routeNotification('RECEPTION_A_TRAITER', 'abc')).toBe('/receptions?reception=abc');
   });
 });
 

@@ -9,6 +9,7 @@ export const LIBELLE_TYPE_NOTIFICATION: Record<TypeNotification, string> = {
   AVANCEMENT_RECOLTE: 'Avancement de récolte',
   TOURNEE_AFFECTEE: 'Tournée affectée',
   RECEPTION_CONFIRMEE: 'Réception confirmée',
+  RECEPTION_A_TRAITER: 'Réception à traiter',
 };
 
 /**
@@ -28,9 +29,13 @@ export const ROUTE_TYPE_NOTIFICATION: Record<TypeNotification, string> = {
   AVANCEMENT_RECOLTE: '/tournees',
   TOURNEE_AFFECTEE: '/tournees',
   RECEPTION_CONFIRMEE: '/pressoirs',
+  RECEPTION_A_TRAITER: '/receptions',
 };
 
-export function routeNotification(type: TypeNotification): string {
+export function routeNotification(type: TypeNotification, objetId?: string): string {
+  if (type === 'RECEPTION_A_TRAITER' && objetId) {
+    return `/receptions?reception=${encodeURIComponent(objetId)}`;
+  }
   return ROUTE_TYPE_NOTIFICATION[type] ?? '/';
 }
 

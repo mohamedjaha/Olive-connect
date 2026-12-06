@@ -1,9 +1,12 @@
 import { http, HttpResponse } from 'msw';
 import type { ApiError } from '@/types/common';
-import type { QualiteOlive, Reception } from '@/types/reception';
+import type { QualiteOlive, Reception, TransfertReception } from '@/types/reception';
 import type { Pressoir } from '@/types/pressoir';
 import { CLEFS, ecrire, lire } from './store';
 import { PRESSOIRS_MOCK } from './pressoirs';
+import { NOTIFICATIONS } from './notifications';
+import { TOURNEEES } from './tournees';
+import { UTILISATEURS_MOCK } from './utilisateurs';
 
 /**
  * Mocks des réceptions (M7).
@@ -42,7 +45,7 @@ const RECEPTIONS: Reception[] = [
     statut: 'EN_ATTENTE',
     pressoirId: '64b7f0c2a1d3e4f5a6b7c8d3',
     poidsPrevuKg: 1200,
-    tourneeId: 'tournee-1',
+    tourneeId: 'tournee-archive',
   },
 ];
 
@@ -124,7 +127,64 @@ function texte(valeur: unknown): string | undefined {
   return typeof valeur === 'string' && valeur.trim() !== '' ? valeur.trim() : undefined;
 }
 
+function destinations() {
+  const responsables = lire(CLEFS.utilisateurs, UTILISATEURS_MOCK)
+    .filter((compte) => compte.actif && compte.role === 'RESPONSABLE_PRESSOIR');
+  return pressoirsActuels().flatMap((pressoir) => responsables
+    .filter((compte) => pressoir.responsablesIds?.includes(compte.id))
+    .map((compte) => ({
+      pressoirId: pressoir.id,
+      pressoirNom: pressoir.nom,
+      responsableId: compte.id,
+      prenom: compte.prenom,
+      nom: compte.nom,
+    })));
+}
+
 export const receptionsHandlers = [
+  http.get('/api/receptions/destinations', ({ request }) =>
+    request.headers.get('x-mock-role') === 'CHEF_EQUIPE'
+      ? HttpResponse.json(destinations()) : erreur(403, 'Rôle chef d’équipe requis')),
+
+  http.post('/api/receptions/transferts/:tourneeId', async ({ request, params }) => {
+    const chef = lire(CLEFS.utilisateurs, UTILISATEURS_MOCK)
+      .find((compte) => compte.email === request.headers.get('x-mock-user-email'));
+    const tournees = lire(CLEFS.tournees, TOURNEEES);
+    const tournee = tournees.find(({ id }) => id === params.tourneeId);
+    if (!tournee) return erreur(404, 'Tournée introuvable');
+    if (!chef?.actif || chef.role !== 'CHEF_EQUIPE' || chef.id !== tournee.chefEquipeId) {
+      return erreur(403, 'Tournée d’un autre chef d’équipe');
+    }
+    if (tournee.statut !== 'TERMINEE') return erreur(409, 'Terminez d’abord la tournée');
+    const corps = await request.json() as TransfertReception;
+    const poids = poidsValide(corps.poidsPrevuKg);
+    const destination = destinations().find((d) =>
+      d.pressoirId === corps.pressoirId && d.responsableId === corps.responsableId);
+    if (poids === null || !destination) return erreur(400, 'Responsable ou poids prévu invalide');
+    const receptions = lire(CLEFS.receptions, RECEPTIONS);
+    const existante = receptions.find((r) => r.tourneeId === tournee.id && r.statut !== 'ANNULEE');
+    if (existante) {
+      return existante.id === tournee.id && existante.responsableId === corps.responsableId
+        && existante.pressoirId === corps.pressoirId
+        ? HttpResponse.json(existante) : erreur(409, 'La tournée a déjà été transmise');
+    }
+    const pressoir = pressoirsActuels().find((p) => p.id === destination.pressoirId);
+    if (!pressoir || poids > pressoir.capaciteDisponibleKg) return erreur(409, 'Capacité du pressoir insuffisante');
+    const reception: Reception = {
+      id: tournee.id, tourneeId: tournee.id, statut: 'EN_ATTENTE',
+      pressoirId: destination.pressoirId, responsableId: destination.responsableId, poidsPrevuKg: poids,
+    };
+    ajusterCapacite(pressoir.id, -poids);
+    ecrire(CLEFS.receptions, [reception, ...receptions]);
+    ecrire(CLEFS.tournees, tournees.map((t) => t.id === tournee.id ? { ...t, receptionTransmise: true } : t));
+    ecrire(CLEFS.notifications, [...lire(CLEFS.notifications, NOTIFICATIONS), {
+      id: reception.id, type: 'RECEPTION_A_TRAITER', objetId: reception.id,
+      destinataireId: destination.responsableId, lu: false, dateCreation: new Date().toISOString(),
+      message: `Une tournée attend sa réception au pressoir ${destination.pressoirNom}.`,
+    }]);
+    return HttpResponse.json(reception);
+  }),
+
   http.get('/api/receptions', ({ request }) => {
     const url = new URL(request.url);
     const pressoirId = url.searchParams.get('pressoirId');

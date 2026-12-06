@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ChevronLeft,
   ClipboardCheck,
@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import {
   useReceptions,
+  useReception,
   useCreerReception,
   useModifierReception,
   useConfirmerReception,
@@ -77,12 +78,17 @@ type Formulaire =
 
 export function ReceptionsListPage() {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const idReception = params.get('reception');
   const liste = useListeFiltrable({ pressoirId: '', statut: '' }, 10);
 
-  const { data: receptions = [], isLoading, error } = useReceptions({
+  const resultats = useReceptions({
     pressoirId: liste.filtres.pressoirId,
     statut: liste.filtres.statut,
   });
+  const resultatCible = useReception(idReception ?? '');
+  const receptions = idReception ? (resultatCible.data ? [resultatCible.data] : []) : resultats.data ?? [];
+  const { isLoading, error } = idReception ? resultatCible : resultats;
   const { data: pressoirs = [] } = usePressoirs();
 
   // `GET /api/tournees` n'est pas ouvert au RESPONSABLE_PRESSOIR : sans ce
@@ -118,7 +124,7 @@ export function ReceptionsListPage() {
     confirmerMutation.reset();
   };
 
-  const visibles = receptions.slice(
+  const visibles = idReception ? receptions : receptions.slice(
     liste.page * liste.taille,
     (liste.page + 1) * liste.taille,
   );
@@ -207,7 +213,9 @@ export function ReceptionsListPage() {
               ({receptions.length})
             </span>
           </CardTitle>
-          <div className="flex flex-col sm:flex-row sm:items-end gap-3 w-full">
+          {idReception ? (
+            <Button variant="outline" size="sm" onClick={() => setParams({})}>Toutes les réceptions</Button>
+          ) : <div className="flex flex-col sm:flex-row sm:items-end gap-3 w-full">
             <Select
               aria-label="Filtrer par pressoir"
               options={pressoirOptions}
@@ -222,7 +230,7 @@ export function ReceptionsListPage() {
               onChange={(e) => liste.definirFiltre('statut', e.target.value)}
               className="w-full sm:w-56"
             />
-          </div>
+          </div>}
         </CardHeader>
 
         <CardContent className="p-0">

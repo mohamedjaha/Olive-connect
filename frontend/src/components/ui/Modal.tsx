@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from 'react';
+import { Fragment, useEffect, useEffectEvent, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
@@ -50,6 +50,7 @@ export function Modal({ isOpen, onClose, title, description, children, size = 'm
   const overlayRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
+  const fermer = useEffectEvent(onClose);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -58,11 +59,11 @@ export function Modal({ isOpen, onClose, title, description, children, size = 'm
     const overlay = overlayRef.current;
     const content = contentRef.current;
     const handleKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') fermer();
       if (e.key === 'Tab') trapFocus(e, content);
     };
     const handleOverlayClick = (e: MouseEvent) => {
-      if (e.target === e.currentTarget) onClose();
+      if (e.target === e.currentTarget) fermer();
     };
     document.addEventListener('keydown', handleKeyDown);
     overlay?.addEventListener('click', handleOverlayClick);
@@ -73,7 +74,7 @@ export function Modal({ isOpen, onClose, title, description, children, size = 'm
       overlay?.removeEventListener('click', handleOverlayClick);
       previousActiveElement.current?.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   const trapFocus = (e: globalThis.KeyboardEvent, container: HTMLElement | null) => {
     if (!container) return;

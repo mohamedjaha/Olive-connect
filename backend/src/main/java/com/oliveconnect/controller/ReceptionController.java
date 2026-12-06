@@ -16,6 +16,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -36,6 +38,23 @@ public class ReceptionController {
     public ReceptionController(ReceptionService receptionService) {
         this.receptionService = receptionService;
     }
+
+    @GetMapping("/destinations")
+    @PreAuthorize("hasRole('CHEF_EQUIPE')")
+    public List<ReceptionService.Destination> destinations() {
+        return receptionService.destinations();
+    }
+
+    @PostMapping("/transferts/{tourneeId}")
+    @PreAuthorize("hasRole('CHEF_EQUIPE')")
+    public ReceptionResponse transmettre(@PathVariable("tourneeId") String tourneeId,
+                                          @Valid @RequestBody TransfertRequest demande) {
+        return ReceptionResponse.of(receptionService.transmettre(objectId(tourneeId), demande.pressoirId(),
+                demande.responsableId(), demande.poidsPrevuKg()));
+    }
+
+    public record TransfertRequest(@NotBlank String pressoirId, @NotBlank String responsableId,
+                                   @Positive Double poidsPrevuKg) {}
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

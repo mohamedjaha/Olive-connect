@@ -21,7 +21,7 @@ export function VergerList({
   onEdit,
   onView,
 }: {
-  onCreate: () => void;
+  onCreate?: () => void;
   onEdit: (v: Verger) => void;
   onView: (v: Verger) => void;
 }) {
@@ -78,13 +78,13 @@ export function VergerList({
               className="w-full sm:w-52"
               placeholder="Statut"
             />
-            <Button
+            {onCreate && <Button
               onClick={onCreate}
               className="w-full sm:w-auto whitespace-nowrap flex-shrink-0 px-4 flex items-center justify-center gap-2"
               style={{ minHeight: '52px' }}
             >
               <Plus className="w-4 h-4" aria-hidden="true" /> Nouveau
-            </Button>
+            </Button>}
           </div>
         </CardHeader>
         <CardContent className="p-0">

@@ -4,17 +4,24 @@ import com.oliveconnect.dto.ReceptionConfirmationRequest;
 import com.oliveconnect.dto.ReceptionRequest;
 import com.oliveconnect.dto.ReceptionUpdateRequest;
 import com.oliveconnect.model.Pressoir;
+import com.oliveconnect.model.Notification;
 import com.oliveconnect.model.Reception;
+import com.oliveconnect.model.Tournee;
 import com.oliveconnect.model.Utilisateur;
 import com.oliveconnect.model.enums.Role;
 import com.oliveconnect.model.enums.StatutReception;
+import com.oliveconnect.model.enums.StatutTournee;
+import com.oliveconnect.model.enums.TypeNotification;
 import com.oliveconnect.notification.ReceptionConfirmeeEvent;
 import com.oliveconnect.repository.PressoirRepository;
+import com.oliveconnect.repository.NotificationRepository;
 import com.oliveconnect.repository.ReceptionRepository;
+import com.oliveconnect.repository.TourneeRepository;
 import com.oliveconnect.repository.UtilisateurRepository;
 import com.oliveconnect.security.UtilisateurAuthentifie;
 import org.bson.types.ObjectId;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -25,7 +32,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Receptions des pressoirs (M7 Jahha #1-2).
@@ -47,6 +59,8 @@ public class ReceptionService {
     private final PressoirService pressoirService;
     private final MongoTemplate mongo;
     private final ApplicationEventPublisher evenements;
+    private final TourneeRepository tournees;
+    private final NotificationRepository notifications;
 
     public ReceptionService(ReceptionRepository receptions,
                             PressoirRepository pressoirs,
@@ -54,7 +68,9 @@ public class ReceptionService {
                             UtilisateurAuthentifie authentifie,
                             PressoirService pressoirService,
                             MongoTemplate mongo,
-                            ApplicationEventPublisher evenements) {
+                            ApplicationEventPublisher evenements,
+                            TourneeRepository tournees,
+                            NotificationRepository notifications) {
         this.receptions = receptions;
         this.pressoirs = pressoirs;
         this.utilisateurs = utilisateurs;
@@ -62,6 +78,8 @@ public class ReceptionService {
         this.pressoirService = pressoirService;
         this.mongo = mongo;
         this.evenements = evenements;
+        this.tournees = tournees;
+        this.notifications = notifications;
     }
 
     /** Declare une reception EN_ATTENTE et resserve la capacite du pressoir. */
@@ -79,7 +97,111 @@ public class ReceptionService {
                 && (request.getOrigine() == null || request.getOrigine().isBlank())) {
             throw erreur(HttpStatus.BAD_REQUEST, "Tournee ou origine obligatoire");
         }
-        if (poids > pressoirService.capaciteDisponibleKg(pressoir.getId())) {
+        return reserver(pressoir, Reception.builder()
+                .statut(StatutReception.EN_ATTENTE)
+                .pressoirId(pressoir.getId())
+                .poidsPrevuKg(poids)
+                .tourneeId(request.getTourneeId() == null ? null : objectId(request.getTourneeId()))
+                .origine(request.getOrigine() == null || request.getOrigine().isBlank()
+                        ? null : request.getOrigine().trim())
+                .build());
+    }
+
+    public List<Destination> destinations() {
+        exigerChefEquipe();
+        Map<ObjectId, Utilisateur> responsables = utilisateurs.findByRole(Role.RESPONSABLE_PRESSOIR).stream()
+                .filter(u -> Boolean.TRUE.equals(u.getActif()))
+                .collect(Collectors.toMap(Utilisateur::getId, u -> u));
+        List<Destination> resultat = new ArrayList<>();
+        for (Pressoir p : pressoirs.findAll()) {
+            for (ObjectId id : p.getResponsablesIds()) {
+                Utilisateur u = responsables.get(id);
+                if (u != null) {
+                    resultat.add(new Destination(p.getId().toHexString(), p.getNom(),
+                            id.toHexString(), u.getPrenom(), u.getNom()));
+                }
+            }
+        }
+        resultat.sort(Comparator.comparing(Destination::pressoirNom).thenComparing(Destination::nom));
+        return resultat;
+    }
+
+    public record Destination(String pressoirId, String pressoirNom, String responsableId, String prenom, String nom) {}
+
+    public Reception transmettre(ObjectId tourneeId, String pressoirId, String responsableId, Double poidsPrevu) {
+        ObjectId acteur = exigerChefEquipe();
+        Tournee tournee = tournees.findById(tourneeId)
+                .orElseThrow(() -> erreur(HttpStatus.NOT_FOUND, "Tournée introuvable."));
+        if (!acteur.equals(tournee.getChefEquipeId())) {
+            throw erreur(HttpStatus.FORBIDDEN, "Seul le chef affecté à cette tournée peut la transmettre.");
+        }
+        Pressoir destination = pressoir(objectId(pressoirId));
+        ObjectId responsable = objectId(responsableId);
+        Reception existante = receptions.findById(tourneeId).orElse(null);
+        if (existante != null) {
+            return acheverTransfert(existante, destination, tourneeId, responsable);
+        }
+        if (tournee.getStatut() != StatutTournee.TERMINEE) {
+            throw erreur(HttpStatus.CONFLICT, "Terminez toutes les étapes de la tournée avant de la transmettre.");
+        }
+        if (receptions.existsByTourneeIdAndStatutNot(tourneeId, StatutReception.ANNULEE)) {
+            throw erreur(HttpStatus.CONFLICT, "Une réception existe déjà pour cette tournée.");
+        }
+        if (!destination.getResponsablesIds().contains(responsable)
+                || utilisateurs.findById(responsable).filter(u -> u.getRole() == Role.RESPONSABLE_PRESSOIR
+                        && Boolean.TRUE.equals(u.getActif())).isEmpty()) {
+            throw erreur(HttpStatus.BAD_REQUEST, "Choisissez un responsable actif associé à ce pressoir.");
+        }
+        double poids = poidsPositif(poidsPrevu, "Le poids prévu");
+        try {
+            // Le même identifiant garantit au plus une transmission pour une tournée, même en concurrence.
+            Reception reception = reserver(destination, Reception.builder()
+                    .id(tourneeId)
+                    .statut(StatutReception.EN_ATTENTE)
+                    .pressoirId(destination.getId())
+                    .responsableId(responsable)
+                    .tourneeId(tourneeId)
+                    .poidsPrevuKg(poids)
+                    .build());
+            return acheverTransfert(reception, destination, tourneeId, responsable);
+        } catch (DuplicateKeyException e) {
+            Reception reception = receptions.findById(tourneeId)
+                    .orElseThrow(() -> erreur(HttpStatus.CONFLICT, "Transmission simultanée. Réessayez."));
+            return acheverTransfert(reception, destination, tourneeId, responsable);
+        }
+    }
+
+    private ObjectId exigerChefEquipe() {
+        ObjectId acteur = authentifie.identifiant(utilisateurs);
+        if (!authentifie.aLeRole("CHEF_EQUIPE")) {
+            throw erreur(HttpStatus.FORBIDDEN, "Rôle chef d'équipe requis.");
+        }
+        return acteur;
+    }
+
+    private Reception acheverTransfert(Reception reception, Pressoir destination, ObjectId tourneeId, ObjectId responsable) {
+        if (!Objects.equals(reception.getTourneeId(), tourneeId) || !destination.getId().equals(reception.getPressoirId())) {
+            throw erreur(HttpStatus.CONFLICT, "Une réception existe déjà pour cette tournée.");
+        }
+        if (reception.getStatut() == StatutReception.CONFIRMEE) return reception;
+        if (!responsable.equals(reception.getResponsableId()) || reception.getStatut() != StatutReception.EN_ATTENTE) {
+            throw erreur(HttpStatus.CONFLICT, "Cette tournée a déjà été transmise.");
+        }
+        try {
+            notifications.insert(Notification.builder().id(reception.getId())
+                    .type(TypeNotification.RECEPTION_A_TRAITER)
+                    .message("Une tournée terminée attend sa réception au pressoir " + destination.getNom() + ".")
+                    .dateCreation(Instant.now()).lu(false)
+                    .objetId(reception.getId()).destinataireId(responsable).build());
+        } catch (DuplicateKeyException dejaNotifie) {
+            // Réessayer une transmission conserve la notification et son état de lecture.
+        }
+        return reception;
+    }
+
+    private Reception reserver(Pressoir pressoir, Reception reception) {
+        double poids = reception.getPoidsPrevuKg();
+        if (poids > pressoirService.capaciteDisponibleKg(pressoir)) {
             throw erreur(HttpStatus.CONFLICT, "Capacite disponible insuffisante");
         }
 
@@ -95,19 +217,12 @@ public class ReceptionService {
             throw erreur(HttpStatus.CONFLICT, "Pressoir modifie simultanement");
         }
 
-        Reception inseree = receptions.insert(Reception.builder()
-                .statut(StatutReception.EN_ATTENTE)
-                .pressoirId(pressoir.getId())
-                .poidsPrevuKg(poids)
-                .tourneeId(request.getTourneeId() == null ? null : objectId(request.getTourneeId()))
-                .origine(request.getOrigine() == null || request.getOrigine().isBlank()
-                        ? null : request.getOrigine().trim())
-                .build());
+        Reception inseree = receptions.insert(reception);
 
         // C5 : verifie finale APRES insertion — si la somme en attente depasse
         // la capacite (concurrence glissee entre controle et ecriture), la
         // reception est annulee et la capacite jamais depassee.
-        if (pressoirService.capaciteDisponibleKg(pressoir.getId()) < 0) {
+        if (pressoirService.capaciteDisponibleKg(pressoir(pressoir.getId())) < 0) {
             receptions.delete(inseree);
             throw erreur(HttpStatus.CONFLICT, "Capacite depassee : reservation annulee");
         }

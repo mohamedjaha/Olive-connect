@@ -170,6 +170,51 @@ class M7ParcoursReceptionTest {
     }
 
     @Test
+    void chefTransmetUneTourneeTermineeEtSeulLeResponsableChoisiRecoitLaNotification() throws Exception {
+        String tourneeId = tournee();
+        String pressoirId = pressoir(admin, corpsPressoir(5000, responsablePressoir));
+        String endpoint = "/api/receptions/transferts/" + tourneeId;
+        String demande = """
+                {"pressoirId":"%s","responsableId":"%s","poidsPrevuKg":1000}
+                """.formatted(pressoirId, responsablePressoir.getId().toHexString());
+        mvc.perform(get("/api/receptions/destinations").with(jeton(chef)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].pressoirId").value(pressoirId));
+        mvc.perform(get("/api/receptions/destinations").with(jeton(agriculteur)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(endpoint).with(jeton(chef)).contentType(MediaType.APPLICATION_JSON).content(demande))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.detail").isString());
+        mvc.perform(put("/api/tournees/" + tourneeId + "/avancement").with(jeton(chef))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"vergerId":"%s","avancement":100,"quantiteRecolteeKg":1000}
+                                """.formatted(verger.getId().toHexString())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("TERMINEE"));
+        mvc.perform(post(endpoint).with(jeton(utilisateur(Role.CHEF_EQUIPE)))
+                        .contentType(MediaType.APPLICATION_JSON).content(demande))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(endpoint).with(jeton(chef)).contentType(MediaType.APPLICATION_JSON)
+                        .content(demande.replace(responsablePressoir.getId().toHexString(), autreResponsable.getId().toHexString())))
+                .andExpect(status().isBadRequest());
+
+        for (int essai = 0; essai < 2; essai++) {
+            mvc.perform(post(endpoint).with(jeton(chef)).contentType(MediaType.APPLICATION_JSON).content(demande))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("EN_ATTENTE"))
+                    .andExpect(jsonPath("$.tourneeId").value(tourneeId));
+        }
+        mvc.perform(get("/api/tournees/" + tourneeId).with(jeton(chef)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.receptionTransmise").value(true));
+        mvc.perform(get("/api/receptions").with(jeton(responsablePressoir)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].poidsPrevuKg").value(1000.0));
+        mvc.perform(get("/api/receptions").with(jeton(autreResponsable)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        assertEquals(1, notifications.findByDestinataireIdAndLuFalse(responsablePressoir.getId()).stream()
+                .filter(n -> n.getType() == TypeNotification.RECEPTION_A_TRAITER).count());
+        assertTrue(notifications.findByDestinataireIdAndLuFalse(autreResponsable.getId()).isEmpty());
+    }
+
+    @Test
     void c8SuiviRecolteNotifieLeProprietaireEtListePourLagriculteur() throws Exception {
         // 1. Creation de tournee sur SON verger -> notification TOURNEE_CREEE.
         String tourneeId = tournee();

@@ -50,6 +50,7 @@ export interface Tournee {
   chefEquipeId: string;
   chefEquipeNom?: string;
   avancementGlobal?: number;
+  receptionTransmise?: boolean;
   version?: number;
   etapes: Etape[];
   pressoirId?: string;

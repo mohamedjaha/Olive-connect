@@ -154,6 +154,9 @@ public class DemandeRecolteService {
      */
     public DemandeRecolteResponse planifier(ObjectId demandeId) {
         DemandeRecolte demande = charger(demandeId);
+        if (demande.getStatut() == StatutDemande.PLANIFIEE) {
+            return toResponse(demande);
+        }
         verifierTransition(demande, StatutDemande.NOUVELLE, StatutDemande.PLANIFIEE);
         DemandeRecolteResponse response = appliquerStatut(demande, StatutDemande.PLANIFIEE);
         evenements.publishEvent(new CollectePlanifieeEvent(
@@ -169,12 +172,15 @@ public class DemandeRecolteService {
      */
     public DemandeRecolteResponse demarrer(ObjectId demandeId) {
         DemandeRecolte demande = charger(demandeId);
-        verifierTransition(demande, StatutDemande.PLANIFIEE, StatutDemande.EN_COURS);
+        if (demande.getStatut() != StatutDemande.EN_COURS) {
+            verifierTransition(demande, StatutDemande.PLANIFIEE, StatutDemande.EN_COURS);
+        }
         Tournee tournee = tourneeCouvrante(demande,
                 Set.of(StatutTournee.PLANIFIEE, StatutTournee.EN_COURS),
-                "Aucune tournee active ne couvre ce verger : planifiez la collecte via une tournee");
+                "Aucune tournée active pour cette demande. Créez une tournée depuis la demande, puis démarrez la récolte.");
         verifierChefAssigne(tournee);
-        return appliquerStatut(demande, StatutDemande.EN_COURS);
+        return demande.getStatut() == StatutDemande.EN_COURS
+                ? toResponse(demande) : appliquerStatut(demande, StatutDemande.EN_COURS);
     }
 
     /**
@@ -199,23 +205,26 @@ public class DemandeRecolteService {
     /**
      * Tournée couvrant la demande (par le verger de l'étape, ou par
      * l'identifiant de demande porté par l'étape). Parmi les candidates, on
-     * privilégie celle dont le statut est dans {@code statutsPreferes} ;
-     * à défaut, la plus récente (pour un message d'erreur précis).
+     * privilégie le lien explicite à la demande. Les anciennes étapes sans
+     * demande restent utilisables si aucune tournée n'est liée explicitement.
      */
     private Tournee tourneeCouvrante(DemandeRecolte demande, Set<StatutTournee> statutsPreferes,
                                      String messageAbsence) {
-        List<Tournee> candidates = tourneeRepository.findByVergerId(demande.getVergerId()).stream()
-                .filter(t -> t.getEtapes() != null && t.getEtapes().stream()
+        List<Tournee> tournees = tourneeRepository.findByVergerId(demande.getVergerId()).stream()
+                .filter(t -> t.getEtapes() != null).toList();
+        List<Tournee> liees = tournees.stream()
+                .filter(t -> t.getEtapes().stream()
                         .anyMatch(e -> demande.getId().equals(e.getDemandeId())
-                                || demande.getVergerId().equals(e.getVergerId())))
+                                && demande.getVergerId().equals(e.getVergerId())))
                 .toList();
-        if (candidates.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, messageAbsence);
-        }
+        List<Tournee> candidates = liees.isEmpty() ? tournees.stream()
+                .filter(t -> t.getEtapes().stream()
+                        .anyMatch(e -> e.getDemandeId() == null && demande.getVergerId().equals(e.getVergerId())))
+                .toList() : liees;
         return candidates.stream()
                 .filter(t -> statutsPreferes.contains(t.getStatut()))
                 .findFirst()
-                .orElse(candidates.get(candidates.size() - 1));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, messageAbsence));
     }
 
     /** Le chef d'équipe agissant doit être celui affecté à la tournée (audit C4). */

@@ -3,11 +3,19 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TourneesListPage } from './TourneesListPage';
 
-const { session, sauvegarder, useTournees, recharger } = vi.hoisted(() => ({
+const { session, sauvegarder, useTournees, recharger, transmettre } = vi.hoisted(() => ({
   session: { role: 'CHEF_EQUIPE', id: 'chef-7' },
   sauvegarder: vi.fn(),
   useTournees: vi.fn(),
   recharger: vi.fn(),
+  transmettre: vi.fn(),
+}));
+
+vi.mock('@/features/receptions/hooks', () => ({
+  useDestinationsReception: () => ({
+    data: [{ pressoirId: 'pressoir-1', pressoirNom: 'Pressoir de Sfax', responsableId: 'responsable-1', prenom: 'Karim', nom: 'Jlassi' }],
+  }),
+  useTransmettreReception: () => ({ mutateAsync: transmettre }),
 }));
 
 vi.mock('@/auth/SessionContext', () => ({
@@ -65,12 +73,39 @@ describe('Section Tournées', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Modifier l’avancement' }));
     expect(screen.getByLabelText('Kg récoltés')).toHaveValue(50);
     fireEvent.change(screen.getByLabelText('Avancement (%) *'), { target: { value: '60' } });
-    fireEvent.change(screen.getByLabelText('Kg récoltés'), { target: { value: '125.5' } });
+    const kg = screen.getByLabelText('Kg récoltés');
+    kg.focus();
+    fireEvent.change(kg, { target: { value: '12' } });
+    expect(kg).toHaveFocus();
+    fireEvent.change(kg, { target: { value: '125.5' } });
+    expect(kg).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Valider' }));
 
     await waitFor(() => expect(sauvegarder).toHaveBeenCalledWith({
       id: 'tournee-7',
       data: { vergerId: 'verger-2', avancement: 60, quantiteRecolteeKg: 125.5, version: 0 },
+    }));
+  });
+
+  it('ouvre la transmission à la fin de la tournée et envoie le responsable choisi', async () => {
+    const tournee = useTournees().data.content[0];
+    sauvegarder.mockResolvedValueOnce({
+      ...tournee,
+      statut: 'TERMINEE',
+      etapes: [{ ...tournee.etapes[0], avancement: 100, quantiteRecolteeKg: 50 }],
+    });
+    ouvrir();
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier l’avancement' }));
+    fireEvent.change(screen.getByLabelText('Avancement (%) *'), { target: { value: '100' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Valider' }));
+
+    const menu = await screen.findByLabelText('Responsable du pressoir');
+    expect(screen.getByLabelText('Poids prévu (kg)')).toHaveValue(50);
+    fireEvent.change(menu, { target: { value: 'pressoir-1:responsable-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Transmettre' }));
+    await waitFor(() => expect(transmettre).toHaveBeenCalledWith({
+      tourneeId: 'tournee-7',
+      donnees: { pressoirId: 'pressoir-1', responsableId: 'responsable-1', poidsPrevuKg: 50 },
     }));
   });
 

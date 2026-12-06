@@ -4,6 +4,7 @@ import type {
   ReceptionConfirmation,
   ReceptionModification,
   ReceptionRequest,
+  TransfertReception,
 } from '@/types/reception';
 
 /**
@@ -43,6 +44,26 @@ export function useCreerReception() {
   return useMutation({
     mutationFn: (data: ReceptionRequest) => receptionsApi.creer(data),
     onSuccess: invalider,
+  });
+}
+
+export function useDestinationsReception() {
+  return useQuery({
+    queryKey: ['receptions', 'destinations'],
+    queryFn: receptionsApi.destinations,
+  });
+}
+
+export function useTransmettreReception() {
+  const qc = useQueryClient();
+  const invalider = useInvalidation();
+  return useMutation({
+    mutationFn: ({ tourneeId, donnees }: { tourneeId: string; donnees: TransfertReception }) =>
+      receptionsApi.transmettre(tourneeId, donnees),
+    onSuccess: () => {
+      invalider();
+      return qc.invalidateQueries({ queryKey: ['tournees'] });
+    },
   });
 }
 
