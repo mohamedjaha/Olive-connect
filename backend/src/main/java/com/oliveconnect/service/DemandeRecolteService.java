@@ -8,6 +8,7 @@ import com.oliveconnect.model.Verger;
 import com.oliveconnect.model.enums.StatutDemande;
 import com.oliveconnect.model.enums.StatutTournee;
 import com.oliveconnect.notification.CollectePlanifieeEvent;
+import com.oliveconnect.notification.DemandeCreeeEvent;
 import com.oliveconnect.repository.DemandeRecolteRepository;
 import com.oliveconnect.repository.TourneeRepository;
 import com.oliveconnect.repository.UtilisateurRepository;
@@ -83,7 +84,12 @@ public class DemandeRecolteService {
                 .agriculteurId(agriculteurId)
                 .vergerId(vergerId)
                 .build();
-        return toResponse(demandeRecolteRepository.insert(demande));
+        DemandeRecolte inseree = demandeRecolteRepository.insert(demande);
+        // L'agriculteur declare : le responsable de collecte doit être informé
+        // (demande PLANIFIEE ou URGENTE — c'est lui qui la traite en premier).
+        evenements.publishEvent(new DemandeCreeeEvent(
+                inseree.getId(), vergerId, inseree.getType(), inseree.getDateSouhaitee()));
+        return toResponse(inseree);
     }
 
     /**

@@ -109,7 +109,7 @@ class NotificationEventsTest {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         String demandeId = idDepuis(demande);
         assertTrue(notifications.findByDestinataireIdAndLuFalse(agriculteur.getId()).isEmpty(),
-                "aucune notification avant la planification");
+                "aucune notification avant la planification (le responsable lui a une DEMANDE_CREEE)");
 
         mvc.perform(put("/api/demandes/" + demandeId + "/planifier").with(jeton(responsable1)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("PLANIFIEE"));
@@ -123,7 +123,11 @@ class NotificationEventsTest {
         assertNotNull(n.getDateCreation());
         assertTrue(n.getMessage().contains("planifiee"));
         assertEquals(1, notifications.findByDestinataireId(agriculteur.getId()).size(), "historique");
-        assertTrue(notifications.findByDestinataireId(responsable1.getId()).isEmpty());
+        // Le responsable collecte a bien recu DEMANDE_CREEE a la declaration
+        // (nouveaute de cette PR) : il n'a que cela, pas de COLLECTE_PLANIFIEE.
+        var pourResponsable = notifications.findByDestinataireIdAndLuFalse(responsable1.getId());
+        assertEquals(1, pourResponsable.size());
+        assertEquals(TypeNotification.DEMANDE_CREEE, pourResponsable.get(0).getType());
     }
 
     @Test

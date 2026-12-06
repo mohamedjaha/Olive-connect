@@ -2,10 +2,13 @@ package com.oliveconnect.notification;
 
 import com.oliveconnect.model.Notification;
 import com.oliveconnect.model.Utilisateur;
+import com.oliveconnect.model.Verger;
 import com.oliveconnect.model.enums.Role;
+import com.oliveconnect.model.enums.TypeDemande;
 import com.oliveconnect.model.enums.TypeNotification;
 import com.oliveconnect.repository.NotificationRepository;
 import com.oliveconnect.repository.UtilisateurRepository;
+import com.oliveconnect.repository.VergerRepository;
 import org.bson.types.ObjectId;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -23,6 +26,8 @@ import java.util.List;
  * dateCreation = Instant.now() en UTC.
  * <p>
  * Destinataires :
+ * - DEMANDE_CREEE : tous les responsables de collecte actifs (le declarant
+ *   est l'agriculteur ; message renforce si URGENTE) ;
  * - COLLECTE_PLANIFIEE : l'agriculteur proprietaire de la demande (F1.4) ;
  * - ALERTE_CREEE : tous les responsables de collecte actifs (F2.2) ;
  * - TOURNEE_AFFECTEE : le chef d'equipe (emission M6) ;
@@ -33,11 +38,36 @@ public class NotificationListener {
 
     private final NotificationRepository notificationRepository;
     private final UtilisateurRepository utilisateurRepository;
+    private final VergerRepository vergerRepository;
 
     public NotificationListener(NotificationRepository notificationRepository,
-                                UtilisateurRepository utilisateurRepository) {
+                                UtilisateurRepository utilisateurRepository,
+                                VergerRepository vergerRepository) {
         this.notificationRepository = notificationRepository;
         this.utilisateurRepository = utilisateurRepository;
+        this.vergerRepository = vergerRepository;
+    }
+
+    /**
+     * Nouvelle demande declaree par un agriculteur : tous les responsables de
+     * collecte actifs sont informes, avec un message renforce si URGENTE.
+     */
+    @EventListener
+    public void surDemandeCreee(DemandeCreeeEvent evenement) {
+        String nomVerger = vergerRepository.findById(evenement.vergerId())
+                .map(Verger::getNom).orElse(evenement.vergerId().toHexString());
+        boolean urgente = evenement.type() == TypeDemande.URGENTE;
+        String message = (urgente ? "Recolte URGENTE declaree" : "Nouvelle demande de recolte declaree")
+                + " sur le verger " + nomVerger
+                + " (souhaitee le " + evenement.dateSouhaitee() + ").";
+        List<Utilisateur> responsables = utilisateurRepository.findByRole(Role.RESPONSABLE_COLLECTE)
+                .stream()
+                .filter(u -> Boolean.TRUE.equals(u.getActif()))
+                .toList();
+        for (Utilisateur responsable : responsables) {
+            enregistrer(responsable.getId(), TypeNotification.DEMANDE_CREEE,
+                    evenement.demandeId(), message);
+        }
     }
 
     @EventListener

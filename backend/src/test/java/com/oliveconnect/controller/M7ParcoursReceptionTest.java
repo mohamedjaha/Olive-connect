@@ -118,6 +118,37 @@ class M7ParcoursReceptionTest {
     }
 
     @Test
+    void c6DemandesDeclareesNotifientLesResponsablesDeCollecte() throws Exception {
+        // La declaration : PLANIFIEE puis URGENTE — chaque cas doit notifier
+        // tous les responsables de collecte actifs.
+        String planifiee = "{\"type\":\"PLANIFIEE\",\"dateSouhaitee\":\"2030-12-01\",\"vergerId\":\""
+                + verger.getId().toHexString() + "\"}";
+        mvc.perform(post("/api/demandes").with(jeton(agriculteur))
+                        .contentType(MediaType.APPLICATION_JSON).content(planifiee))
+                .andExpect(status().isCreated());
+
+        String urgente = "{\"type\":\"URGENTE\",\"dateSouhaitee\":\"2030-12-02\",\"vergerId\":\""
+                + verger.getId().toHexString() + "\"}";
+        mvc.perform(post("/api/demandes").with(jeton(agriculteur))
+                        .contentType(MediaType.APPLICATION_JSON).content(urgente))
+                .andExpect(status().isCreated());
+
+        var nonLues = notifications.findByDestinataireIdAndLuFalse(responsableCollecte.getId());
+        assertEquals(2, nonLues.stream()
+                .filter(n -> n.getType() == TypeNotification.DEMANDE_CREEE).count());
+        assertTrue(nonLues.stream().anyMatch(n ->
+                n.getType() == TypeNotification.DEMANDE_CREEE
+                && n.getMessage().startsWith("Nouvelle demande de recolte declaree")));
+        assertTrue(nonLues.stream().anyMatch(n ->
+                n.getType() == TypeNotification.DEMANDE_CREEE
+                && n.getMessage().startsWith("Recolte URGENTE declaree")));
+
+        // Un agriculteur n'est pas notifie de sa propre declaration.
+        assertEquals(0, notifications.findByDestinataireIdAndLuFalse(agriculteur.getId()).stream()
+                .filter(n -> n.getType() == TypeNotification.DEMANDE_CREEE).count());
+    }
+
+    @Test
     void parcoursCompletRecolteTourneeSuiviEtReception() throws Exception {
         // 1. Demande de recolte de l'agriculteur
         String demande = "{\"type\":\"PLANIFIEE\",\"dateSouhaitee\":\"2030-12-01\",\"vergerId\":\""
