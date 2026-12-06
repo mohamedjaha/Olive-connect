@@ -1,8 +1,10 @@
 package com.oliveconnect.controller;
 
 import com.oliveconnect.model.Utilisateur;
+import com.oliveconnect.model.Verger;
 import com.oliveconnect.model.enums.Role;
 import com.oliveconnect.repository.UtilisateurRepository;
+import com.oliveconnect.repository.VergerRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,9 +29,11 @@ import java.util.List;
 public class ReferentielController {
 
     private final UtilisateurRepository utilisateurs;
+    private final VergerRepository vergers;
 
-    public ReferentielController(UtilisateurRepository utilisateurs) {
+    public ReferentielController(UtilisateurRepository utilisateurs, VergerRepository vergers) {
         this.utilisateurs = utilisateurs;
+        this.vergers = vergers;
     }
 
     @GetMapping("/chefs-equipe")
@@ -46,10 +50,28 @@ public class ReferentielController {
                 .toList();
     }
 
+    @GetMapping("/vergers")
+    @PreAuthorize("hasAnyRole('RESPONSABLE_COLLECTE', 'AGRICULTEUR', 'ADMIN')")
+    @Operation(summary = "Referentiel de tous les vergers",
+            description = "Liste legere (id, nom) de TOUS les vergers, pour les "
+                    + "formulaires (tournees) et la resolution des noms. Non "
+                    + "sensible : la carte publique affiche deja ces informations. "
+                    + "Un agriculteur n'y gagne aucun acces prive : la lecture "
+                    + "des donnees d'un verger reste filtree par propriete.")
+    public List<VergerReferentiel> vergers() {
+        return vergers.findAll().stream()
+                .sorted(Comparator.comparing(Verger::getNom))
+                .map(v -> new VergerReferentiel(v.getId().toHexString(), v.getNom()))
+                .toList();
+    }
+
     private static ChefEquipeReferentiel referentiel(Utilisateur u) {
         return new ChefEquipeReferentiel(u.getId().toHexString(), u.getNom(), u.getPrenom());
     }
 
     public record ChefEquipeReferentiel(String id, String nom, String prenom) {
+    }
+
+    public record VergerReferentiel(String id, String nom) {
     }
 }
