@@ -337,15 +337,17 @@ class F3RessourcesTourneesTest {
                         .content(av.replace(verger.getId().toHexString(), idVergerInconnu)))
                 .andExpect(status().isNotFound());
 
+        // 120 % : hors bornes -> 400 (remplacement CIBLE : "50" peut exister
+        // dans l'ObjectId hex du verger et le corrompre).
         mvc.perform(put("/api/tournees/" + id + "/avancement").with(jeton(chef))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(av.replace("50", "120")))
+                        .content(av.replace("\"avancement\":50", "\"avancement\":120")))
                 .andExpect(status().isBadRequest());
 
         // 100 % sur l'unique etape -> TERMINEE (sans version : version courante utilisee)
         mvc.perform(put("/api/tournees/" + id + "/avancement").with(jeton(chef))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(av.replace("50", "100")))
+                        .content(av.replace("\"avancement\":50", "\"avancement\":100")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.statut").value("TERMINEE"));
     }
