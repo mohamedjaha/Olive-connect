@@ -1,0 +1,64 @@
+# OliveConnect — configuration MongoDB sharding (documentaire, NON active)
+#
+# Cluster de sharding :
+#   - 2 shards  (replica sets shard1 / shard2) : les serveurs de donnees
+#   - 1 config server (configRS)              : l'annuaire (qui garde quoi)
+#   - 1 mongos (routeur, port 27017)          : la porte que le backend attaque
+#
+# Le backend ne change qu'une chose : l'URI passe de mongo:27017 a mongos:27017.
+#
+# Lancement (demo) :
+#   docker compose -f docker/mongo-sharding/compose-sharding.yml up -d
+#   docker exec -i mongo-sharding-mongos-1 mongosh --quiet /init-sharding.js
+
+services:
+  mongo-shard1:
+    image: mongo:7
+    container_name: olive-shard1
+    command: ["mongod", "--shardsvr", "--replSet", "shard1",
+              "--dbpath", "/data/db", "--port", "27018", "--bind_ip_all"]
+    volumes:
+      - shard1_data:/data/db
+    networks: [web]
+
+  mongo-shard2:
+    image: mongo:7
+    container_name: olive-shard2
+    command: ["mongod", "--shardsvr", "--replSet", "shard2",
+              "--dbpath", "/data/db", "--port", "27019", "--bind_ip_all"]
+    volumes:
+      - shard2_data:/data/db
+    networks: [web]
+
+  mongo-config:
+    image: mongo:7
+    container_name: olive-config
+    command: ["mongod", "--configsvr", "--replSet", "configRS",
+              "--dbpath", "/data/configdb", "--port", "27020", "--bind_ip_all"]
+    volumes:
+      - config_data:/data/configdb
+    networks: [web]
+
+  mongos:
+    image: mongo:7
+    container_name: olive-mongos
+    command: ["mongos", "--configdb", "configRS/mongo-config:27020",
+              "--port", "27017", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    depends_on:
+      - mongo-config
+      - mongo-shard1
+      - mongo-shard2
+    volumes:
+      - ./init-sharding.js:/init-sharding.js:ro
+    networks: [web]
+
+volumes:
+  shard1_data:
+  shard2_data:
+  config_data:
+
+networks:
+  web:
+    driver: bridge
